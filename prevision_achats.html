@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévision d'achats fournisseurs</title>
+<meta name="claude:search" content="Outil de prévision d'achats mensuels par fournisseur. On importe en trois étapes les sorties caisse, les factures avec le carnet de commandes et la base produits avec le stock par dépôt ; l'outil calcule dans le navigateur les quantités à commander par mois et par référence, avec réglages et export CSV ou Excel. Interface claire à onglets Synthèse, Fournisseurs et Réglages.">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f2ee;--pan:#fff;--ink:#16140f;--mut:#6b655c;--rule:#e2ddd5;--soft:#f8f6f2;--acc:#c8371e;--acc2:#fdece8;--err:#b3261e;--err2:#fbe9e7;--ok:#2d7a45;--ok2:#e6f3ea;--warn:#a86400;--warn2:#fdf1dc;--sh:0 1px 2px rgba(22,20,15,.06),0 4px 16px rgba(22,20,15,.05)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{width:100%;margin:0;padding:0 clamp(16px,2vw,40px)}
+h1,h2,h3{margin:0;line-height:1.1}
+p{margin:0}
+button,select,input{font:inherit}
+.top{background:var(--pan);border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:5}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;margin-right:auto}
+.logo i{width:30px;height:30px;background:var(--acc);display:grid;place-items:center;border-radius:8px;flex:none}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--soft);border:1px solid var(--rule);color:var(--mut);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--rule);background:var(--pan);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:#ad2c16}
+.btn.ghost{border-color:transparent;background:none;color:var(--mut)}.btn.ghost:hover{color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{padding-block:24px 60px}
+.card{background:var(--pan);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--sh)}
+.imp{padding:22px}
+.imp-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.imp-h h1{font-size:clamp(26px,3.4vw,36px)}
+.imp-h p{color:var(--mut);margin-top:6px;max-width:62ch}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.step{position:relative;border:2px dashed var(--rule);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--soft);transition:border-color .15s,background .15s;cursor:pointer}
+.step.on{border-color:var(--acc);background:var(--acc2)}
+.step.done{border-style:solid;border-color:#bfe0c9;background:var(--ok2)}
+.step.err{border-style:solid;border-color:var(--err);background:var(--err2)}
+.step .n{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.step.done .n{background:var(--ok)}
+.step b{font-size:17px}
+.step small{color:var(--mut);font-size:14px;line-height:1.4}
+.step .st{font-size:14px;font-weight:500}
+.step.done .st{color:var(--ok)}.step.err .st{color:var(--err)}
+.step .pick{margin-top:auto;align-self:flex-start}
+.step:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.step input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.bar{height:8px;background:var(--rule);border-radius:9px;overflow:hidden;display:none}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.opt{font-weight:400;color:var(--mut);font-size:13px}
+.imp.mini{padding:12px 16px}
+.imp.mini .imp-h,.imp.mini .steps{display:none}
+.mini-row{display:none;align-items:center;gap:10px;flex-wrap:wrap}
+.imp.mini .mini-row{display:flex}
+.chip.okc{background:var(--ok2);border-color:#bfe0c9;color:var(--ok)}
+.tabs{display:flex;gap:4px;margin:22px 0 18px;border-bottom:1px solid var(--rule);overflow-x:auto}
+.tabs a{padding:12px 16px;min-height:44px;font-weight:600;color:var(--mut);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs a[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.view[hidden],[hidden]{display:none!important}
+.empty{padding:40px 22px;text-align:center;color:var(--mut)}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.hero{padding:24px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h2{font-size:clamp(26px,3.6vw,40px);line-height:1.08}
+.hero h2 em{font-style:normal;color:var(--acc)}
+.hero .sub{color:var(--mut);margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.kpi{background:var(--soft);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:clamp(20px,2.4vw,26px);line-height:1.15}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.a b{color:var(--acc)}
+button.kpi{border:0;text-align:left;cursor:pointer;width:100%}
+button.kpi:hover{box-shadow:var(--sh)}
+.mbars{display:grid;gap:8px}
+.mb{display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px}
+.mb .t{height:26px;background:var(--soft);border-radius:6px;overflow:hidden}.mb .t i{display:block;height:100%;background:var(--ink);border-radius:6px}
+.mb.cur .t i{background:var(--acc)}.mb.cur span{font-weight:700}
+button.mb{border:0;background:none;padding:0;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.mb:not(.cur):hover .t i{background:var(--acc)}
+.mb em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:26px 0 12px}
+.sec-h h3{font-size:20px}
+.alerts{display:grid;gap:8px;margin-top:14px}
+.alert{border-radius:10px;padding:10px 14px;font-size:14px;background:var(--warn2);color:#5c3a00}
+.alert.red{background:var(--err2);color:var(--err)}
+.toplist{padding:6px 0}
+.tl{display:grid;grid-template-columns:minmax(0,18em) minmax(0,1fr) 7em 7em;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--rule);cursor:pointer;font-size:15px}
+.tl:last-child{border-bottom:0}
+.tl:hover{background:var(--soft)}
+.tl .t{height:10px;background:var(--soft);border-radius:9px;overflow:hidden}.tl .t i{display:block;height:100%;background:var(--acc);border-radius:9px}
+.tl em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.tl small{color:var(--mut)}
+.tl .rt{color:var(--err);font-weight:600}
+.tl-h{cursor:default;font-size:13px;color:var(--mut);font-weight:600}.tl-h:hover{background:none}
+@media(max-width:600px){.tl{grid-template-columns:minmax(0,1fr) 6em;row-gap:4px}.tl .t{grid-column:1/-1;grid-row:2}.tl .v{display:none}}
+.md{display:grid;grid-template-columns:clamp(260px,18vw,360px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.md{grid-template-columns:minmax(0,1fr)}}
+.slist{padding:12px;position:sticky;top:80px}
+@media(max-width:900px){.slist{position:static}}
+.slist .items{max-height:calc(100vh - 230px);overflow:auto;margin:10px -4px 0;padding:0 4px}
+@media(max-width:900px){.slist .items{max-height:260px}}
+.si{display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:10px;border-radius:10px;cursor:pointer;min-height:44px;color:var(--ink);font-size:15px}
+.si:hover{background:var(--soft)}
+.si[aria-current=true]{background:var(--ink);color:#fff}
+.si[aria-current=true] small{color:#d8d3cb}
+.si small{color:var(--mut);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.si .dot{width:8px;height:8px;border-radius:50%;background:var(--err);display:inline-block;margin-right:6px;vertical-align:middle}
+input[type=search],input[type=number],select{font-size:16px;padding:9px 12px;min-height:44px;border:1px solid var(--rule);background:var(--pan);color:var(--ink);border-radius:10px;width:100%}
+.det{padding:20px}
+.det-h{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.det-h h2{font-size:clamp(24px,3vw,32px)}
+.det-h p{color:var(--mut);margin-top:4px}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--pan)}
+.stepper button{width:44px;height:44px;border:0;background:var(--soft);font-size:20px;cursor:pointer;color:var(--ink)}
+.stepper button:hover{background:var(--rule)}
+.stepper input{width:60px;border:0;border-radius:0;text-align:center;min-height:44px;-moz-appearance:textfield;appearance:textfield}
+.stepper input::-webkit-inner-spin-button{display:none}
+.lbl{font-size:13px;color:var(--mut);font-weight:500;display:block;margin-bottom:4px}
+.months{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:8px;margin:18px 0}
+.mo{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--soft)}
+.mo span{font-size:13px;color:var(--mut);display:block}
+.mo b{font-size:22px;display:block;line-height:1.2;font-variant-numeric:tabular-nums}
+.mo small{font-size:13px;color:var(--mut)}
+.mo.cur{background:var(--acc);border-color:var(--acc);color:#fff}.mo.cur span,.mo.cur small{color:#ffe3dc}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--rule);border-radius:10px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:8px 12px;min-height:38px;border-radius:8px;font-weight:600;font-size:14px;color:var(--mut);cursor:pointer;flex:1 0 auto}
+.seg button[aria-pressed=true]{background:var(--pan);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.scroll{overflow:auto;max-height:70vh;border:1px solid var(--rule);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#fbfaf7}
+tbody tr:hover td:first-child{background:#fbfaf7}
+th{font-weight:600;font-size:13px;color:var(--mut);background:var(--soft);vertical-align:bottom;position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px 0 var(--rule)}
+.scroll th:first-child{z-index:3}
+.scroll td:first-child{position:sticky;left:0;background:var(--pan);box-shadow:inset -1px 0 0 var(--rule)}
+th.s{cursor:pointer}th.s:hover{color:var(--ink)}
+th[aria-sort]{color:var(--ink)}
+th .sarr{font-size:11px;color:var(--acc);margin-left:3px}
+td.l,th.l{text-align:left}
+td.d{white-space:normal;min-width:clamp(15em,18vw,30em);max-width:40em;text-align:left}
+td.d small{display:block;color:var(--mut);font-size:13px}
+td.big{font-weight:700;font-size:15px}
+td.z{color:#c9c3b9}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.tag.r{background:var(--err2);color:var(--err)}.tag.o{background:var(--warn2);color:var(--warn)}.tag.g{background:var(--ok2);color:var(--ok)}
+.pager{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;font-size:14px;color:var(--mut)}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:16px;align-items:start}
+.sets .card{padding:20px}
+.sets h3{font-size:18px;margin-bottom:4px}
+.sets .card>p{color:var(--mut);font-size:14px;margin-bottom:12px}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
+.fld b{font-weight:600;font-size:15px}
+.fld small{grid-column:1/-1;color:var(--mut);font-size:13px;margin-top:-2px}
+.fld select{width:auto;max-width:100%}
+.tog{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--rule);cursor:pointer}
+.tog input{width:22px;height:22px;accent-color:var(--acc);flex:none;margin:1px 0 0}
+.tog small{display:block;color:var(--mut);font-size:13px}
+.deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:6px}
+.dep{display:flex;gap:10px;align-items:center;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--soft)}
+.dep input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin:0}
+.dep small{display:block;color:var(--mut);font-size:12px}
+.notes ol{padding-left:20px;margin:6px 0 0;font-size:15px}.notes li{margin-bottom:8px}
+.notes summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:90vw;box-shadow:var(--sh)}
+@media(max-width:600px){.top .chip{display:none}.btn{padding:8px 12px}.mb{grid-template-columns:5em minmax(0,1fr) 5.5em}.hero,.det{padding:16px}.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){.top{position:static}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start;max-width:none;min-width:0;position:static;box-shadow:none}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:13px;font-weight:400}.stack td.d{padding-inline-start:0}.stack td.d::before{display:none}.stack td.z{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="logo"><i><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 14V9M8 14V5M13 14V2"/></svg></i>Prévision d'achats</div>
+  <span class="chip" id="asof">Aucune donnée</span>
+  <button type="button" class="btn" id="x-html" disabled title="Fichier HTML autonome contenant les données importées">Outil + données</button>
+  <button type="button" class="btn" id="x-csv" disabled>CSV</button>
+  <button type="button" class="btn pri" id="x-xlsx" disabled>Exporter Excel</button>
+</div></header>
+
+<main class="wrap">
+  <section class="card imp" id="imp">
+    <div class="imp-h">
+      <div><h1>Importer les fichiers de la semaine</h1><p>Trois fichiers, dans l'ordre. Glissez-les sur les cases ou cliquez sur « Choisir ». Le calcul se fait dans votre navigateur : rien n'est envoyé, et les données restent mémorisées pour la prochaine fois.</p></div>
+      <button type="button" class="btn ghost" id="b-fold" hidden>Masquer</button>
+    </div>
+    <div class="steps">
+      <label class="step" id="d-so"><span class="n">1</span><b>Sorties caisse</b><small>Le CSV hebdomadaire des ventes en magasin (stat_totale.csv)</small><span class="st" id="s-so">En attente</span><div class="bar"><i></i></div><span class="btn pick">Choisir le CSV</span><input type="file" id="f-so" accept=".csv,.txt"></label>
+      <label class="step" id="d-xl"><span class="n">2</span><b>Factures et carnet</b><small>L'Excel avec les produits facturés et les commandes clients non livrées</small><span class="st" id="s-xl">En attente</span><div class="bar"><i></i></div><span class="btn pick">Choisir l'Excel</span><input type="file" id="f-xl" accept=".xlsx,.xlsm"></label>
+      <label class="step" id="d-stk"><span class="n">3</span><b>Base produits <span class="opt">recommandé</span></b><small>Stock par dépôt et fournisseur de chaque article (base_wtt.xlsx)</small><span class="st" id="s-stk">En attente : sans lui, le stock compte pour 0</span><div class="bar"><i></i></div><span class="btn pick">Choisir l'Excel</span><input type="file" id="f-stk" accept=".csv,.txt,.xlsx,.xlsm"></label>
+    </div>
+    <div class="mini-row" id="mini"></div>
+  </section>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <a href="#synthese" role="tab" id="t-synthese" aria-controls="v-synthese">Synthèse</a>
+    <a href="#fournisseurs" role="tab" id="t-fournisseurs" aria-controls="v-fournisseurs">Fournisseurs</a>
+    <a href="#reglages" role="tab" id="t-reglages" aria-controls="v-reglages">Réglages</a>
+  </nav>
+
+  <section class="view" id="v-synthese" role="tabpanel" aria-labelledby="t-synthese" tabindex="0">
+    <div class="card empty" id="empty"><b>Commencez par importer les fichiers 1 et 2</b>Les achats à prévoir apparaîtront ici, mois par mois et par fournisseur.</div>
+    <div id="syn" hidden>
+      <div class="card hero">
+        <div>
+          <h2 id="headline"></h2>
+          <p class="sub" id="hsub"></p>
+          <div class="kpis" id="kpi"></div>
+          <div class="alerts" id="warns"></div>
+        </div>
+        <div>
+          <h3 style="font-size:17px;margin-bottom:12px">Commandes à passer, tous fournisseurs</h3>
+          <div class="mbars" id="mbars"></div>
+        </div>
+      </div>
+      <div class="sec-h"><h3>Fournisseurs à commander ce mois-ci</h3><a class="btn" href="#fournisseurs">Voir tous les fournisseurs</a></div>
+      <div class="card toplist" id="toplist"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-fournisseurs" role="tabpanel" aria-labelledby="t-fournisseurs" tabindex="0" hidden>
+    <div class="card empty" id="empty2"><b>Aucune donnée</b>Importez les fichiers 1 et 2 pour voir le détail par fournisseur.</div>
+    <div class="md" id="md">
+      <aside class="card slist">
+        <input type="search" id="sq" placeholder="Chercher un fournisseur" aria-label="Chercher un fournisseur">
+        <div class="seg" style="margin-top:8px;display:flex" id="ssort"><button type="button" data-k="m0" aria-pressed="true">Ce mois</button><button type="button" data-k="tot" aria-pressed="false">Tous les mois</button><button type="button" data-k="az" aria-pressed="false">A → Z</button></div>
+        <div class="items" id="slist"></div>
+      </aside>
+      <section class="card det" id="det">
+        <div class="det-h">
+          <div><h2 id="dname"></h2><p id="dsub"></p></div>
+          <div><span class="lbl">Délai de livraison (mois)</span><div class="stepper"><button type="button" data-d="-1" aria-label="Réduire le délai">−</button><input type="number" id="d-lead" min="0" max="12" step="1" aria-label="Délai en mois"><button type="button" data-d="1" aria-label="Augmenter le délai">+</button></div></div>
+        </div>
+        <div class="months" id="dmonths"></div>
+        <div class="filters">
+          <div class="seg" id="dfilt"><button type="button" data-f="m0" aria-pressed="true">À commander ce mois</button><button type="button" data-f="any" aria-pressed="false">Tous les mois</button><button type="button" data-f="all" aria-pressed="false">Tous les articles</button></div>
+          <input type="search" id="q" placeholder="Référence ou désignation" style="flex:1 1 200px;width:auto" aria-label="Chercher un article">
+          <label class="tog" style="border:0;padding:0;align-items:center"><input type="checkbox" id="d-cols"><span>Plus de colonnes</span></label>
+        </div>
+        <div class="scroll"><table id="tref" class="stack"></table></div>
+        <div class="pager" id="pager"></div>
+      </section>
+    </div>
+  </section>
+
+  <section class="view" id="v-reglages" role="tabpanel" aria-labelledby="t-reglages" tabindex="0" hidden>
+    <div class="sets">
+      <div class="card">
+        <h3>Stock WTT</h3>
+        <p>Les dépôts cochés sont additionnés. Décochez un dépôt pour l'exclure du calcul.</p>
+        <div class="deps" id="deplist"><span class="opt">Importez la base produits (fichier 3) pour choisir les dépôts.</span></div>
+        <div class="fld"><b>Type de stock</b><select id="p-mode"><option value="dispo">Disponible</option><option value="aterm">À terme</option></select><small>« À terme » inclut déjà les commandes clients et fournisseurs : le carnet n'est alors pas déduit une seconde fois.</small></div>
+      </div>
+      <div class="card">
+        <h3>Prévision des ventes</h3>
+        <p>Comment l'outil estime ce qui va se vendre.</p>
+        <div class="fld"><b>Période observée</b><select id="p-n"><option value="4">4 semaines</option><option value="8">8 semaines</option><option value="12">12 semaines</option><option value="26">26 semaines</option><option value="52">52 semaines</option></select><small>Moyenne des ventes des dernières semaines.</small></div>
+        <div class="fld"><b>Ventes de référence</b><select id="p-base"><option value="max">La plus haute des deux</option><option value="si">Factures WTT</option><option value="so">Sorties caisse</option><option value="avg">Moyenne des deux</option></select><small>Les factures couvrent tous vos clients, la caisse seulement les enseignes suivies.</small></div>
+        <label class="tog"><input type="checkbox" id="p-season"><span><b>Tenir compte de la saison</b><small>Applique le profil mensuel des années précédentes (Noël, été…).</small></span></label>
+        <label class="tog"><input type="checkbox" id="p-act"><span><b>Ignorer les articles qui ne vendent plus</b><small>Sans vente récente ni commande client.</small></span></label>
+      </div>
+      <div class="card">
+        <h3>Règles de commande</h3>
+        <p>Délais et marges de sécurité.</p>
+        <div class="fld"><b>Délai fournisseur par défaut</b><div class="stepper"><button type="button" data-t="p-lead" data-d="-1" aria-label="Moins">−</button><input type="number" id="p-lead" min="0" max="12" step="1" aria-label="Délai en mois"><button type="button" data-t="p-lead" data-d="1" aria-label="Plus">+</button></div><small>En mois, entre la commande et la réception. Réglable par fournisseur dans l'onglet Fournisseurs.</small></div>
+        <div class="fld"><b>Stock de sécurité</b><div class="stepper"><button type="button" data-t="p-ss" data-d="-1" aria-label="Moins">−</button><input type="number" id="p-ss" min="0" max="26" step="1" aria-label="Semaines"><button type="button" data-t="p-ss" data-d="1" aria-label="Plus">+</button></div><small>En semaines de ventes, à garder en fin de mois.</small></div>
+        <div class="fld"><b>Nombre de mois affichés</b><div class="stepper"><button type="button" data-t="p-h" data-d="-1" aria-label="Moins">−</button><input type="number" id="p-h" min="1" max="12" step="1" aria-label="Mois"><button type="button" data-t="p-h" data-d="1" aria-label="Plus">+</button></div><small>Horizon des commandes prévues.</small></div>
+        <label class="tog"><input type="checkbox" id="p-adj"><span><b>Déduire le surstock des magasins</b><small>Si les enseignes ont plus de stock que la couverture ci-dessous, elles recommanderont moins.</small></span></label>
+        <div class="fld"><b>Couverture normale en magasin</b><div class="stepper"><button type="button" data-t="p-rc" data-d="-1" aria-label="Moins">−</button><input type="number" id="p-rc" min="0" max="52" step="1" aria-label="Semaines"><button type="button" data-t="p-rc" data-d="1" aria-label="Plus">+</button></div><small>En semaines de ventes caisse.</small></div>
+        <div style="margin-top:12px"><button type="button" class="btn" id="b-reset">Revenir aux réglages par défaut</button></div>
+      </div>
+      <div class="card notes">
+        <details><summary>Comment le calcul est fait</summary>
+        <ol>
+          <li><b>Fournisseur</b> : colonne Editeur_Fournisseur de la base produits, sinon colonne Editeur du fichier caisse.</li>
+          <li><b>Ventes par semaine</b> : moyenne sur la période observée, en sorties caisse (toutes enseignes) et en factures WTT, retours déduits. Les lignes Z (port, remises…) sont ignorées.</li>
+          <li><b>Ventes du mois</b> : ventes par semaine × semaines du mois × effet saison (borné entre 0,25 et 3). Le mois en cours ne compte que les jours restants.</li>
+          <li><b>Surstock magasins</b> : le stock en enseigne au-delà de la couverture normale est consommé avant de recommander.</li>
+          <li><b>Carnet clients</b> (stock disponible) : ajouté au besoin au mois de livraison prévu.</li>
+          <li><b>Projection</b> : stock − carnet − ventes, mois par mois. Dès que le stock passe sous le stock de sécurité, le manque est à commander « délai » mois plus tôt. Ce qui aurait déjà dû être commandé est classé « en retard » et compté dans le mois en cours.</li>
+        </ol></details>
+      </div>
+      <div class="card">
+        <h3>Outil et données</h3>
+        <p>Gardez une copie de l'outil sur votre ordinateur : il fonctionne sans connexion. « Outil + données » enregistre en plus tout ce qui a été importé et vos réglages : le fichier s'ouvre directement sur les résultats, sans réimporter, et peut être transmis à un collègue.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn pri" id="b-html">Outil + données (HTML)</button><button type="button" class="btn" id="b-tool">Outil vide (HTML)</button><button type="button" class="btn ghost" id="b-clear">Effacer les données mémorisées</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>!function(f){typeof module!='undefined'&&typeof exports=='object'?module.exports=f():typeof define!='undefined'&&define.amd?define(f):(typeof self!='undefined'?self:this).fflate=f()}(function(){var _e={};"use strict";var t=(typeof module!='undefined'&&typeof exports=='object'?function(_f){"use strict";var e,t=";var __w=require('worker_threads');__w.parentPort.on('message',function(m){onmessage({data:m})}),postMessage=function(m,t){__w.parentPort.postMessage(m,t)},close=process.exit;self=global";try{e=require("worker_threads").Worker}catch(e){}exports.default=e?function(r,n,o,a,s){var u=!1,i=new e(r+t,{eval:!0}).on("error",(function(e){return s(e,null)})).on("message",(function(e){return s(null,e)})).on("exit",(function(e){e&&!u&&s(Error("exited with code "+e),null)}));return i.postMessage(o,a),i.terminate=function(){return u=!0,e.prototype.terminate.call(i)},i}:function(e,t,r,n,o){setImmediate((function(){return o(Error("async operations unsupported - update to Node 12+ (or Node 10-11 with the --experimental-worker CLI flag)"),null)}));var a=function(){};return{terminate:a,postMessage:a}};return _f}:function(_f){"use strict";var e={};_f.default=function(r,t,s,a,n){var o=new Worker(e[t]||(e[t]=URL.createObjectURL(new Blob([r+';addEventListener("error",function(e){e=e.error;postMessage({$e$:[e.message,e.code,e.stack]})})'],{type:"text/javascript"}))));return o.onmessage=function(e){var r=e.data,t=r.$e$;if(t){var s=Error(t[0]);s.code=t[1],s.stack=t[2],n(s,null)}else n(null,r)},o.postMessage(s,a),o};return _f})({}),n=Uint8Array,r=Uint16Array,e=Int32Array,i=new n([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),o=new n([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),s=new n([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),a=function(t,n){for(var i=new r(31),o=0;o<31;++o)i[o]=n+=1<<t[o-1];var s=new e(i[30]);for(o=1;o<30;++o)for(var a=i[o];a<i[o+1];++a)s[a]=a-i[o]<<5|o;return{b:i,r:s}},u=a(i,2),h=u.b,f=u.r;h[28]=258,f[258]=28;for(var l=a(o,0),c=l.b,p=l.r,v=new r(32768),d=0;d<32768;++d){var g=(43690&d)>>1|(21845&d)<<1;v[d]=((65280&(g=(61680&(g=(52428&g)>>2|(13107&g)<<2))>>4|(3855&g)<<4))>>8|(255&g)<<8)>>1}var y=function(t,n,e){for(var i=t.length,o=0,s=new r(n);o<i;++o)t[o]&&++s[t[o]-1];var a,u=new r(n);for(o=1;o<n;++o)u[o]=u[o-1]+s[o-1]<<1;if(e){a=new r(1<<n);var h=15-n;for(o=0;o<i;++o)if(t[o])for(var f=o<<4|t[o],l=n-t[o],c=u[t[o]-1]++<<l,p=c|(1<<l)-1;c<=p;++c)a[v[c]>>h]=f}else for(a=new r(i),o=0;o<i;++o)t[o]&&(a[o]=v[u[t[o]-1]++]>>15-t[o]);return a},m=new n(288);for(d=0;d<144;++d)m[d]=8;for(d=144;d<256;++d)m[d]=9;for(d=256;d<280;++d)m[d]=7;for(d=280;d<288;++d)m[d]=8;var b=new n(32);for(d=0;d<32;++d)b[d]=5;var w=y(m,9,0),x=y(m,9,1),z=y(b,5,0),k=y(b,5,1),M=function(t){for(var n=t[0],r=1;r<t.length;++r)t[r]>n&&(n=t[r]);return n},S=function(t,n,r){var e=n/8|0;return(t[e]|t[e+1]<<8)>>(7&n)&r},A=function(t,n){var r=n/8|0;return(t[r]|t[r+1]<<8|t[r+2]<<16)>>(7&n)},T=function(t){return(t+7)/8|0},D=function(t,r,e){return(null==r||r<0)&&(r=0),(null==e||e>t.length)&&(e=t.length),new n(t.subarray(r,e))};_e.FlateErrorCode={UnexpectedEOF:0,InvalidBlockType:1,InvalidLengthLiteral:2,InvalidDistance:3,StreamFinished:4,NoStreamHandler:5,InvalidHeader:6,NoCallback:7,InvalidUTF8:8,ExtraFieldTooLong:9,InvalidDate:10,FilenameTooLong:11,StreamFinishing:12,InvalidZipData:13,UnknownCompressionMethod:14};var C=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],I=function(t,n,r){var e=Error(n||C[t]);if(e.code=t,Error.captureStackTrace&&Error.captureStackTrace(e,I),!r)throw e;return e},U=function(t,r,e,a){var u=t.length,f=a?a.length:0;if(!u||r.f&&!r.l)return e||new n(0);var l=!e,p=l||2!=r.i,v=r.i;l&&(e=new n(3*u));var d=function(t){var r=e.length;if(t>r){var i=new n(Math.max(2*r,t));i.set(e),e=i}},g=r.f||0,m=r.p||0,b=r.b||0,w=r.l,z=r.d,C=r.m,U=r.n,F=8*u;do{if(!w){g=S(t,m,1);var E=S(t,m+1,3);if(m+=3,!E){var Z=t[(J=T(m)+4)-4]|t[J-3]<<8,q=J+Z;if(q>u){v&&I(0);break}p&&d(b+Z),e.set(t.subarray(J,q),b),r.b=b+=Z,r.p=m=8*q,r.f=g;continue}if(1==E)w=x,z=k,C=9,U=5;else if(2==E){var O=S(t,m,31)+257,G=S(t,m+10,15)+4,L=O+S(t,m+5,31)+1;m+=14;for(var H=new n(L),j=new n(19),N=0;N<G;++N)j[s[N]]=S(t,m+3*N,7);m+=3*G;var P=M(j),B=(1<<P)-1,Y=y(j,P,1);for(N=0;N<L;){var J,K=Y[S(t,m,B)];if(m+=15&K,(J=K>>4)<16)H[N++]=J;else{var Q=0,R=0;for(16==J?(R=3+S(t,m,3),m+=2,Q=H[N-1]):17==J?(R=3+S(t,m,7),m+=3):18==J&&(R=11+S(t,m,127),m+=7);R--;)H[N++]=Q}}var V=H.subarray(0,O),W=H.subarray(O);C=M(V),U=M(W),w=y(V,C,1),z=y(W,U,1)}else I(1);if(m>F){v&&I(0);break}}p&&d(b+131072);for(var X=(1<<C)-1,$=(1<<U)-1,_=m;;_=m){var tt=(Q=w[A(t,m)&X])>>4;if((m+=15&Q)>F){v&&I(0);break}if(Q||I(2),tt<256)e[b++]=tt;else{if(256==tt){_=m,w=null;break}var nt=tt-254;tt>264&&(nt=S(t,m,(1<<(it=i[N=tt-257]))-1)+h[N],m+=it);var rt=z[A(t,m)&$],et=rt>>4;if(rt||I(3),m+=15&rt,W=c[et],et>3){var it=o[et];W+=A(t,m)&(1<<it)-1,m+=it}if(m>F){v&&I(0);break}p&&d(b+131072);var ot=b+nt;if(b<W){var st=f-W,at=Math.min(W,ot);for(st+b<0&&I(3);b<at;++b)e[b]=a[st+b]}for(;b<ot;++b)e[b]=e[b-W]}}r.l=w,r.p=_,r.b=b,r.f=g,w&&(g=1,r.m=C,r.d=z,r.n=U)}while(!g);return b!=e.length&&l?D(e,0,b):e.subarray(0,b)},F=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8},E=function(t,n,r){var e=n/8|0;t[e]|=r<<=7&n,t[e+1]|=r>>8,t[e+2]|=r>>16},Z=function(t,e){for(var i=[],o=0;o<t.length;++o)t[o]&&i.push({s:o,f:t[o]});var s=i.length,a=i.slice();if(!s)return{t:N,l:0};if(1==s){var u=new n(i[0].s+1);return u[i[0].s]=1,{t:u,l:1}}i.sort((function(t,n){return t.f-n.f})),i.push({s:-1,f:25001});var h=i[0],f=i[1],l=0,c=1,p=2;for(i[0]={s:-1,f:h.f+f.f,l:h,r:f};c!=s-1;)h=i[i[l].f<i[p].f?l++:p++],f=i[l!=c&&i[l].f<i[p].f?l++:p++],i[c++]={s:-1,f:h.f+f.f,l:h,r:f};var v=a[0].s;for(o=1;o<s;++o)a[o].s>v&&(v=a[o].s);var d=new r(v+1),g=q(i[c-1],d,0);if(g>e){o=0;var y=0,m=g-e,b=1<<m;for(a.sort((function(t,n){return d[n.s]-d[t.s]||t.f-n.f}));o<s;++o){var w=a[o].s;if(!(d[w]>e))break;y+=b-(1<<g-d[w]),d[w]=e}for(y>>=m;y>0;){var x=a[o].s;d[x]<e?y-=1<<e-d[x]++-1:++o}for(;o>=0&&y;--o){var z=a[o].s;d[z]==e&&(--d[z],++y)}g=e}return{t:new n(d),l:g}},q=function(t,n,r){return-1==t.s?Math.max(q(t.l,n,r+1),q(t.r,n,r+1)):n[t.s]=r},O=function(t){for(var n=t.length;n&&!t[--n];);for(var e=new r(++n),i=0,o=t[0],s=1,a=function(t){e[i++]=t},u=1;u<=n;++u)if(t[u]==o&&u!=n)++s;else{if(!o&&s>2){for(;s>138;s-=138)a(32754);s>2&&(a(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(a(o),--s;s>6;s-=6)a(8304);s>2&&(a(s-3<<5|8208),s=0)}for(;s--;)a(o);s=1,o=t[u]}return{c:e.subarray(0,i),n:n}},G=function(t,n){for(var r=0,e=0;e<n.length;++e)r+=t[e]*n[e];return r},L=function(t,n,r){var e=r.length,i=T(n+2);t[i]=255&e,t[i+1]=e>>8,t[i+2]=255^t[i],t[i+3]=255^t[i+1];for(var o=0;o<e;++o)t[i+o+4]=r[o];return 8*(i+4+e)},H=function(t,n,e,a,u,h,f,l,c,p,v){F(n,v++,e),++u[256];for(var d=Z(u,15),g=d.t,x=d.l,k=Z(h,15),M=k.t,S=k.l,A=O(g),T=A.c,D=A.n,C=O(M),I=C.c,U=C.n,q=new r(19),H=0;H<T.length;++H)++q[31&T[H]];for(H=0;H<I.length;++H)++q[31&I[H]];for(var j=Z(q,7),N=j.t,P=j.l,B=19;B>4&&!N[s[B-1]];--B);var Y,J,K,Q,R=p+5<<3,V=G(u,m)+G(h,b)+f,W=G(u,g)+G(h,M)+f+14+3*B+G(q,N)+2*q[16]+3*q[17]+7*q[18];if(c>=0&&R<=V&&R<=W)return L(n,v,t.subarray(c,c+p));if(F(n,v,1+(W<V)),v+=2,W<V){Y=y(g,x,0),J=g,K=y(M,S,0),Q=M;var X=y(N,P,0);for(F(n,v,D-257),F(n,v+5,U-1),F(n,v+10,B-4),v+=14,H=0;H<B;++H)F(n,v+3*H,N[s[H]]);v+=3*B;for(var $=[T,I],_=0;_<2;++_){var tt=$[_];for(H=0;H<tt.length;++H)F(n,v,X[rt=31&tt[H]]),v+=N[rt],rt>15&&(F(n,v,tt[H]>>5&127),v+=tt[H]>>12)}}else Y=w,J=m,K=z,Q=b;for(H=0;H<l;++H){var nt=a[H];if(nt>255){var rt;E(n,v,Y[257+(rt=nt>>18&31)]),v+=J[rt+257],rt>7&&(F(n,v,nt>>23&31),v+=i[rt]);var et=31&nt;E(n,v,K[et]),v+=Q[et],et>3&&(E(n,v,nt>>5&8191),v+=o[et])}else E(n,v,Y[nt]),v+=J[nt]}return E(n,v,Y[256]),v+J[256]},j=new e([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),N=new n(0),P=function(t,s,a,u,h,l){var c=l.z||t.length,v=new n(u+c+5*(1+Math.ceil(c/7e3))+h),d=v.subarray(u,v.length-h),g=l.l,y=7&(l.r||0);if(s){y&&(d[0]=l.r>>3);for(var m=j[s-1],b=m>>13,w=8191&m,x=(1<<a)-1,z=l.p||new r(32768),k=l.h||new r(x+1),M=Math.ceil(a/3),S=2*M,A=function(n){return(t[n]^t[n+1]<<M^t[n+2]<<S)&x},C=new e(25e3),I=new r(288),U=new r(32),F=0,E=0,Z=l.i||0,q=0,O=l.w||0,G=0;Z+2<c;++Z){var N=A(Z),P=32767&Z,B=k[N];if(z[P]=B,k[N]=P,O<=Z){var Y=c-Z;if((F>7e3||q>24576)&&(Y>423||!g)){y=H(t,d,0,C,I,U,E,q,G,Z-G,y),q=F=E=0,G=Z;for(var J=0;J<286;++J)I[J]=0;for(J=0;J<30;++J)U[J]=0}var K=2,Q=0,R=w,V=P-B&32767;if(Y>2&&N==A(Z-V))for(var W=Math.min(b,Y)-1,X=Math.min(32767,Z),$=Math.min(258,Y);V<=X&&--R&&P!=B;){if(t[Z+K]==t[Z+K-V]){for(var _=0;_<$&&t[Z+_]==t[Z+_-V];++_);if(_>K){if(K=_,Q=V,_>W)break;var tt=Math.min(V,_-2),nt=0;for(J=0;J<tt;++J){var rt=Z-V+J&32767,et=rt-z[rt]&32767;et>nt&&(nt=et,B=rt)}}}V+=(P=B)-(B=z[P])&32767}if(Q){C[q++]=268435456|f[K]<<18|p[Q];var it=31&f[K],ot=31&p[Q];E+=i[it]+o[ot],++I[257+it],++U[ot],O=Z+K,++F}else C[q++]=t[Z],++I[t[Z]]}}for(Z=Math.max(Z,O);Z<c;++Z)C[q++]=t[Z],++I[t[Z]];y=H(t,d,g,C,I,U,E,q,G,Z-G,y),g||(l.r=7&y|d[y/8|0]<<3,y-=7,l.h=k,l.p=z,l.i=Z,l.w=O)}else{for(Z=l.w||0;Z<c+g;Z+=65535){var st=Z+65535;st>=c&&(d[y/8|0]=g,st=c),y=L(d,y+1,t.subarray(Z,st))}l.i=c}return D(v,0,u+T(y)+h)},B=function(){for(var t=new Int32Array(256),n=0;n<256;++n){for(var r=n,e=9;--e;)r=(1&r&&-306674912)^r>>>1;t[n]=r}return t}(),Y=function(){var t=-1;return{p:function(n){for(var r=t,e=0;e<n.length;++e)r=B[255&r^n[e]]^r>>>8;t=r},d:function(){return~t}}},J=function(){var t=1,n=0;return{p:function(r){for(var e=t,i=n,o=0|r.length,s=0;s!=o;){for(var a=Math.min(s+2655,o);s<a;++s)i+=e+=r[s];e=(65535&e)+15*(e>>16),i=(65535&i)+15*(i>>16)}t=e,n=i},d:function(){return(255&(t%=65521))<<24|(65280&t)<<8|(255&(n%=65521))<<8|n>>8}}},K=function(t,r,e,i,o){if(!o&&(o={l:1},r.dictionary)){var s=r.dictionary.subarray(-32768),a=new n(s.length+t.length);a.set(s),a.set(t,s.length),t=a,o.w=s.length}return P(t,null==r.level?6:r.level,null==r.mem?o.l?Math.ceil(1.5*Math.max(8,Math.min(13,Math.log(t.length)))):20:12+r.mem,e,i,o)},Q=function(t,n){var r={};for(var e in t)r[e]=t[e];for(var e in n)r[e]=n[e];return r},R=function(t,n,r){for(var e=t(),i=""+t,o=i.slice(i.indexOf("[")+1,i.lastIndexOf("]")).replace(/\s+/g,"").split(","),s=0;s<e.length;++s){var a=e[s],u=o[s];if("function"==typeof a){n+=";"+u+"=";var h=""+a;if(a.prototype)if(-1!=h.indexOf("[native code]")){var f=h.indexOf(" ",8)+1;n+=h.slice(f,h.indexOf("(",f))}else for(var l in n+=h,a.prototype)n+=";"+u+".prototype."+l+"="+a.prototype[l];else n+=h}else r[u]=a}return n},V=[],W=function(t){var n=[];for(var r in t)t[r].buffer&&n.push((t[r]=new t[r].constructor(t[r])).buffer);return n},X=function(n,r,e,i){if(!V[e]){for(var o="",s={},a=n.length-1,u=0;u<a;++u)o=R(n[u],o,s);V[e]={c:R(n[a],o,s),e:s}}var h=Q({},V[e].e);return(0,t.default)(V[e].c+";onmessage=function(e){for(var k in e.data)self[k]=e.data[k];onmessage="+r+"}",e,h,W(h),i)},$=function(){return[n,r,e,i,o,s,h,c,x,k,v,C,y,M,S,A,T,D,I,U,Tt,it,ot]},_=function(){return[n,r,e,i,o,s,f,p,w,m,z,b,v,j,N,y,F,E,Z,q,O,G,L,H,T,D,P,K,kt,it]},tt=function(){return[pt,gt,ct,Y,B]},nt=function(){return[vt,dt]},rt=function(){return[yt,ct,J]},et=function(){return[mt]},it=function(t){return postMessage(t,[t.buffer])},ot=function(t){return t&&{out:t.size&&new n(t.size),dictionary:t.dictionary}},st=function(t,n,r,e,i,o){var s=X(r,e,i,(function(t,n){s.terminate(),o(t,n)}));return s.postMessage([t,n],n.consume?[t.buffer]:[]),function(){s.terminate()}},at=function(t){return t.ondata=function(t,n){return postMessage([t,n],[t.buffer])},function(n){n.data.length?(t.push(n.data[0],n.data[1]),postMessage([n.data[0].length])):t.flush()}},ut=function(t,n,r,e,i,o,s){var a,u=X(t,e,i,(function(t,r){t?(u.terminate(),n.ondata.call(n,t)):Array.isArray(r)?1==r.length?(n.queuedSize-=r[0],n.ondrain&&n.ondrain(r[0])):(r[1]&&u.terminate(),n.ondata.call(n,t,r[0],r[1])):s(r)}));u.postMessage(r),n.queuedSize=0,n.push=function(t,r){n.ondata||I(5),a&&n.ondata(I(4,0,1),null,!!r),n.queuedSize+=t.length,u.postMessage([t,a=r],[t.buffer])},n.terminate=function(){u.terminate()},o&&(n.flush=function(){u.postMessage([])})},ht=function(t,n){return t[n]|t[n+1]<<8},ft=function(t,n){return(t[n]|t[n+1]<<8|t[n+2]<<16|t[n+3]<<24)>>>0},lt=function(t,n){return ft(t,n)+4294967296*ft(t,n+4)},ct=function(t,n,r){for(;r;++n)t[n]=r,r>>>=8},pt=function(t,n){var r=n.filename;if(t[0]=31,t[1]=139,t[2]=8,t[8]=n.level<2?4:9==n.level?2:0,t[9]=3,0!=n.mtime&&ct(t,4,Math.floor(new Date(n.mtime||Date.now())/1e3)),r){t[3]=8;for(var e=0;e<=r.length;++e)t[e+10]=r.charCodeAt(e)}},vt=function(t){31==t[0]&&139==t[1]&&8==t[2]||I(6,"invalid gzip data");var n=t[3],r=10;4&n&&(r+=2+(t[10]|t[11]<<8));for(var e=(n>>3&1)+(n>>4&1);e>0;e-=!t[r++]);return r+(2&n)},dt=function(t){var n=t.length;return(t[n-4]|t[n-3]<<8|t[n-2]<<16|t[n-1]<<24)>>>0},gt=function(t){return 10+(t.filename?t.filename.length+1:0)},yt=function(t,n){var r=n.level,e=0==r?0:r<6?1:9==r?3:2;if(t[0]=120,t[1]=e<<6|(n.dictionary&&32),t[1]|=31-(t[0]<<8|t[1])%31,n.dictionary){var i=J();i.p(n.dictionary),ct(t,2,i.d())}},mt=function(t,n){return(8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31)&&I(6,"invalid zlib data"),(t[1]>>5&1)==+!n&&I(6,"invalid zlib data: "+(32&t[1]?"need":"unexpected")+" dictionary"),2+(t[1]>>3&4)};function bt(t,n){return"function"==typeof t&&(n=t,t={}),this.ondata=n,t}var wt=function(){function t(t,r){if("function"==typeof t&&(r=t,t={}),this.ondata=r,this.o=t||{},this.s={l:0,i:32768,w:32768,z:32768},this.b=new n(98304),this.o.dictionary){var e=this.o.dictionary.subarray(-32768);this.b.set(e,32768-e.length),this.s.i=32768-e.length}}return t.prototype.p=function(t,n){this.ondata(K(t,this.o,0,0,this.s),n)},t.prototype.push=function(t,r){this.ondata||I(5),this.s.l&&I(4);var e=t.length+this.s.z;if(e>this.b.length){if(e>2*this.b.length-32768){var i=new n(-32768&e);i.set(this.b.subarray(0,this.s.z)),this.b=i}var o=this.b.length-this.s.z;this.b.set(t.subarray(0,o),this.s.z),this.s.z=this.b.length,this.p(this.b,!1),this.b.set(this.b.subarray(-32768)),this.b.set(t.subarray(o),32768),this.s.z=t.length-o+32768,this.s.i=32766,this.s.w=32768}else this.b.set(t,this.s.z),this.s.z+=t.length;this.s.l=1&r,(this.s.z>this.s.w+8191||r)&&(this.p(this.b,r||!1),this.s.w=this.s.i,this.s.i-=2)},t.prototype.flush=function(){this.ondata||I(5),this.s.l&&I(4),this.p(this.b,!1),this.s.w=this.s.i,this.s.i-=2},t}();_e.Deflate=wt;var xt=function(){return function(t,n){ut([_,function(){return[at,wt]}],this,bt.call(this,t,n),(function(t){var n=new wt(t.data);onmessage=at(n)}),6,1)}}();function zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_],(function(t){return it(kt(t.data[0],t.data[1]))}),0,r)}function kt(t,n){return K(t,n||{},0,0)}_e.AsyncDeflate=xt,_e.deflate=zt,_e.deflateSync=kt;var Mt=function(){function t(t,r){"function"==typeof t&&(r=t,t={}),this.ondata=r;var e=t&&t.dictionary&&t.dictionary.subarray(-32768);this.s={i:0,b:e?e.length:0},this.o=new n(32768),this.p=new n(0),e&&this.o.set(e)}return t.prototype.e=function(t){if(this.ondata||I(5),this.d&&I(4),this.p.length){if(t.length){var r=new n(this.p.length+t.length);r.set(this.p),r.set(t,this.p.length),this.p=r}}else this.p=t},t.prototype.c=function(t){this.s.i=+(this.d=t||!1);var n=this.s.b,r=U(this.p,this.s,this.o);this.ondata(D(r,n,this.s.b),this.d),this.o=D(r,this.s.b-32768),this.s.b=this.o.length,this.p=D(this.p,this.s.p/8|0),this.s.p&=7},t.prototype.push=function(t,n){this.e(t),this.c(n)},t}();_e.Inflate=Mt;var St=function(){return function(t,n){ut([$,function(){return[at,Mt]}],this,bt.call(this,t,n),(function(t){var n=new Mt(t.data);onmessage=at(n)}),7,0)}}();function At(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$],(function(t){return it(Tt(t.data[0],ot(t.data[1])))}),1,r)}function Tt(t,n){return U(t,{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncInflate=St,_e.inflate=At,_e.inflateSync=Tt;var Dt=function(){function t(t,n){this.c=Y(),this.l=0,this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),this.l+=t.length,wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&gt(this.o),n&&8,this.s);this.v&&(pt(r,this.o),this.v=0),n&&(ct(r,r.length-8,this.c.d()),ct(r,r.length-4,this.l)),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Gzip=Dt,_e.Compress=Dt;var Ct=function(){return function(t,n){ut([_,tt,function(){return[at,wt,Dt]}],this,bt.call(this,t,n),(function(t){var n=new Dt(t.data);onmessage=at(n)}),8,1)}}();function It(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,tt,function(){return[Ut]}],(function(t){return it(Ut(t.data[0],t.data[1]))}),2,r)}function Ut(t,n){n||(n={});var r=Y(),e=t.length;r.p(t);var i=K(t,n,gt(n),8),o=i.length;return pt(i,n),ct(i,o-8,r.d()),ct(i,o-4,e),i}_e.AsyncGzip=Ct,_e.AsyncCompress=Ct,_e.gzip=It,_e.compress=It,_e.gzipSync=Ut,_e.compressSync=Ut;var Ft=function(){function t(t,n){this.v=1,this.r=0,Mt.call(this,t,n)}return t.prototype.push=function(t,r){if(Mt.prototype.e.call(this,t),this.r+=t.length,this.v){var e=this.p.subarray(this.v-1),i=e.length>3?vt(e):4;if(i>e.length){if(!r)return}else this.v>1&&this.onmember&&this.onmember(this.r-e.length);this.p=e.subarray(i),this.v=0}Mt.prototype.c.call(this,r),!this.s.f||this.s.l||r||(this.v=T(this.s.p)+9,this.s={i:0},this.o=new n(0),this.push(new n(0),r))},t}();_e.Gunzip=Ft;var Et=function(){return function(t,n){var r=this;ut([$,nt,function(){return[at,Mt,Ft]}],this,bt.call(this,t,n),(function(t){var n=new Ft(t.data);n.onmember=function(t){return postMessage(t)},onmessage=at(n)}),9,0,(function(t){return r.onmember&&r.onmember(t)}))}}();function Zt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,nt,function(){return[qt]}],(function(t){return it(qt(t.data[0],t.data[1]))}),3,r)}function qt(t,r){var e=vt(t);return e+8>t.length&&I(6,"invalid gzip data"),U(t.subarray(e,-8),{i:2},r&&r.out||new n(dt(t)),r&&r.dictionary)}_e.AsyncGunzip=Et,_e.gunzip=Zt,_e.gunzipSync=qt;var Ot=function(){function t(t,n){this.c=J(),this.v=1,wt.call(this,t,n)}return t.prototype.push=function(t,n){this.c.p(t),wt.prototype.push.call(this,t,n)},t.prototype.p=function(t,n){var r=K(t,this.o,this.v&&(this.o.dictionary?6:2),n&&4,this.s);this.v&&(yt(r,this.o),this.v=0),n&&ct(r,r.length-4,this.c.d()),this.ondata(r,n)},t.prototype.flush=function(){wt.prototype.flush.call(this)},t}();_e.Zlib=Ot;var Gt=function(){return function(t,n){ut([_,rt,function(){return[at,wt,Ot]}],this,bt.call(this,t,n),(function(t){var n=new Ot(t.data);onmessage=at(n)}),10,1)}}();function Lt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[_,rt,function(){return[Ht]}],(function(t){return it(Ht(t.data[0],t.data[1]))}),4,r)}function Ht(t,n){n||(n={});var r=J();r.p(t);var e=K(t,n,n.dictionary?6:2,4);return yt(e,n),ct(e,e.length-4,r.d()),e}_e.AsyncZlib=Gt,_e.zlib=Lt,_e.zlibSync=Ht;var jt=function(){function t(t,n){Mt.call(this,t,n),this.v=t&&t.dictionary?2:1}return t.prototype.push=function(t,n){if(Mt.prototype.e.call(this,t),this.v){if(this.p.length<6&&!n)return;this.p=this.p.subarray(mt(this.p,this.v-1)),this.v=0}n&&(this.p.length<4&&I(6,"invalid zlib data"),this.p=this.p.subarray(0,-4)),Mt.prototype.c.call(this,n)},t}();_e.Unzlib=jt;var Nt=function(){return function(t,n){ut([$,et,function(){return[at,Mt,jt]}],this,bt.call(this,t,n),(function(t){var n=new jt(t.data);onmessage=at(n)}),11,0)}}();function Pt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),st(t,n,[$,et,function(){return[Bt]}],(function(t){return it(Bt(t.data[0],ot(t.data[1])))}),5,r)}function Bt(t,n){return U(t.subarray(mt(t,n&&n.dictionary),-4),{i:2},n&&n.out,n&&n.dictionary)}_e.AsyncUnzlib=Nt,_e.unzlib=Pt,_e.unzlibSync=Bt;var Yt=function(){function t(t,n){this.o=bt.call(this,t,n)||{},this.G=Ft,this.I=Mt,this.Z=jt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r){t.ondata(n,r)}},t.prototype.push=function(t,r){if(this.ondata||I(5),this.s)this.s.push(t,r);else{if(this.p&&this.p.length){var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length)}else this.p=t;this.p.length>2&&(this.s=31==this.p[0]&&139==this.p[1]&&8==this.p[2]?new this.G(this.o):8!=(15&this.p[0])||this.p[0]>>4>7||(this.p[0]<<8|this.p[1])%31?new this.I(this.o):new this.Z(this.o),this.i(),this.s.push(this.p,r),this.p=null)}},t}();_e.Decompress=Yt;var Jt=function(){function t(t,n){Yt.call(this,t,n),this.queuedSize=0,this.G=Et,this.I=St,this.Z=Nt}return t.prototype.i=function(){var t=this;this.s.ondata=function(n,r,e){t.ondata(n,r,e)},this.s.ondrain=function(n){t.queuedSize-=n,t.ondrain&&t.ondrain(n)}},t.prototype.push=function(t,n){this.queuedSize+=t.length,Yt.prototype.push.call(this,t,n)},t}();function Kt(t,n,r){return r||(r=n,n={}),"function"!=typeof r&&I(7),31==t[0]&&139==t[1]&&8==t[2]?Zt(t,n,r):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?At(t,n,r):Pt(t,n,r)}function Qt(t,n){return 31==t[0]&&139==t[1]&&8==t[2]?qt(t,n):8!=(15&t[0])||t[0]>>4>7||(t[0]<<8|t[1])%31?Tt(t,n):Bt(t,n)}_e.AsyncDecompress=Jt,_e.decompress=Kt,_e.decompressSync=Qt;var Rt=function(t,r,e,i){for(var o in t){var s=t[o],a=r+o,u=i;Array.isArray(s)&&(u=Q(i,s[1]),s=s[0]),s instanceof n?e[a]=[s,u]:(e[a+="/"]=[new n(0),u],Rt(s,a,e,i))}},Vt="undefined"!=typeof TextEncoder&&new TextEncoder,Wt="undefined"!=typeof TextDecoder&&new TextDecoder,Xt=0;try{Wt.decode(N,{stream:!0}),Xt=1}catch(t){}var $t=function(t){for(var n="",r=0;;){var e=t[r++],i=(e>127)+(e>223)+(e>239);if(r+i>t.length)return{s:n,r:D(t,r-1)};i?3==i?(e=((15&e)<<18|(63&t[r++])<<12|(63&t[r++])<<6|63&t[r++])-65536,n+=String.fromCharCode(55296|e>>10,56320|1023&e)):n+=String.fromCharCode(1&i?(31&e)<<6|63&t[r++]:(15&e)<<12|(63&t[r++])<<6|63&t[r++]):n+=String.fromCharCode(e)}},_t=function(){function t(t){this.ondata=t,Xt?this.t=new TextDecoder:this.p=N}return t.prototype.push=function(t,r){if(this.ondata||I(5),r=!!r,this.t)return this.ondata(this.t.decode(t,{stream:!0}),r),void(r&&(this.t.decode().length&&I(8),this.t=null));this.p||I(4);var e=new n(this.p.length+t.length);e.set(this.p),e.set(t,this.p.length);var i=$t(e),o=i.s,s=i.r;r?(s.length&&I(8),this.p=null):this.p=s,this.ondata(o,r)},t}();_e.DecodeUTF8=_t;var tn=function(){function t(t){this.ondata=t}return t.prototype.push=function(t,n){this.ondata||I(5),this.d&&I(4),this.ondata(nn(t),this.d=n||!1)},t}();function nn(t,r){if(r){for(var e=new n(t.length),i=0;i<t.length;++i)e[i]=t.charCodeAt(i);return e}if(Vt)return Vt.encode(t);var o=t.length,s=new n(t.length+(t.length>>1)),a=0,u=function(t){s[a++]=t};for(i=0;i<o;++i){if(a+5>s.length){var h=new n(a+8+(o-i<<1));h.set(s),s=h}var f=t.charCodeAt(i);f<128||r?u(f):f<2048?(u(192|f>>6),u(128|63&f)):f>55295&&f<57344?(u(240|(f=65536+(1047552&f)|1023&t.charCodeAt(++i))>>18),u(128|f>>12&63),u(128|f>>6&63),u(128|63&f)):(u(224|f>>12),u(128|f>>6&63),u(128|63&f))}return D(s,0,a)}function rn(t,n){if(n){for(var r="",e=0;e<t.length;e+=16384)r+=String.fromCharCode.apply(null,t.subarray(e,e+16384));return r}if(Wt)return Wt.decode(t);var i=$t(t),o=i.s;return(r=i.r).length&&I(8),o}_e.EncodeUTF8=tn,_e.strToU8=nn,_e.strFromU8=rn;var en=function(t){return 1==t?3:t<6?2:9==t?1:0},on=function(t,n){return n+30+ht(t,n+26)+ht(t,n+28)},sn=function(t,n,r){var e=ht(t,n+28),i=rn(t.subarray(n+46,n+46+e),!(2048&ht(t,n+8))),o=n+46+e,s=ft(t,n+20),a=r&&4294967295==s?an(t,o):[s,ft(t,n+24),ft(t,n+42)],u=a[0],h=a[1],f=a[2];return[ht(t,n+10),u,h,i,o+ht(t,n+30)+ht(t,n+32),f]},an=function(t,n){for(;1!=ht(t,n);n+=4+ht(t,n+2));return[lt(t,n+12),lt(t,n+4),lt(t,n+20)]},un=function(t){var n=0;if(t)for(var r in t){var e=t[r].length;e>65535&&I(9),n+=e+4}return n},hn=function(t,n,r,e,i,o,s,a){var u=e.length,h=r.extra,f=a&&a.length,l=un(h);ct(t,n,null!=s?33639248:67324752),n+=4,null!=s&&(t[n++]=20,t[n++]=r.os),t[n]=20,n+=2,t[n++]=r.flag<<1|(o<0&&8),t[n++]=i&&8,t[n++]=255&r.compression,t[n++]=r.compression>>8;var c=new Date(null==r.mtime?Date.now():r.mtime),p=c.getFullYear()-1980;if((p<0||p>119)&&I(10),ct(t,n,p<<25|c.getMonth()+1<<21|c.getDate()<<16|c.getHours()<<11|c.getMinutes()<<5|c.getSeconds()>>1),n+=4,-1!=o&&(ct(t,n,r.crc),ct(t,n+4,o<0?-o-2:o),ct(t,n+8,r.size)),ct(t,n+12,u),ct(t,n+14,l),n+=16,null!=s&&(ct(t,n,f),ct(t,n+6,r.attrs),ct(t,n+10,s),n+=14),t.set(e,n),n+=u,l)for(var v in h){var d=h[v],g=d.length;ct(t,n,+v),ct(t,n+2,g),t.set(d,n+4),n+=4+g}return f&&(t.set(a,n),n+=f),n},fn=function(t,n,r,e,i){ct(t,n,101010256),ct(t,n+8,r),ct(t,n+10,r),ct(t,n+12,e),ct(t,n+16,i)},ln=function(){function t(t){this.filename=t,this.c=Y(),this.size=0,this.compression=0}return t.prototype.process=function(t,n){this.ondata(null,t,n)},t.prototype.push=function(t,n){this.ondata||I(5),this.c.p(t),this.size+=t.length,n&&(this.crc=this.c.d()),this.process(t,n||!1)},t}();_e.ZipPassThrough=ln;var cn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new wt(n,(function(t,n){r.ondata(null,t,n)})),this.compression=8,this.flag=en(n.level)}return t.prototype.process=function(t,n){try{this.d.push(t,n)}catch(t){this.ondata(t,null,n)}},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.ZipDeflate=cn;var pn=function(){function t(t,n){var r=this;n||(n={}),ln.call(this,t),this.d=new xt(n,(function(t,n,e){r.ondata(t,n,e)})),this.compression=8,this.flag=en(n.level),this.terminate=this.d.terminate}return t.prototype.process=function(t,n){this.d.push(t,n)},t.prototype.push=function(t,n){ln.prototype.push.call(this,t,n)},t}();_e.AsyncZipDeflate=pn;var vn=function(){function t(t){this.ondata=t,this.u=[],this.d=1}return t.prototype.add=function(t){var r=this;if(this.ondata||I(5),2&this.d)this.ondata(I(4+8*(1&this.d),0,1),null,!1);else{var e=nn(t.filename),i=e.length,o=t.comment,s=o&&nn(o),a=i!=t.filename.length||s&&o.length!=s.length,u=i+un(t.extra)+30;i>65535&&this.ondata(I(11,0,1),null,!1);var h=new n(u);hn(h,0,t,e,a,-1);var f=[h],l=function(){for(var t=0,n=f;t<n.length;t++)r.ondata(null,n[t],!1);f=[]},c=this.d;this.d=0;var p=this.u.length,v=Q(t,{f:e,u:a,o:s,t:function(){t.terminate&&t.terminate()},r:function(){if(l(),c){var t=r.u[p+1];t?t.r():r.d=1}c=1}}),d=0;t.ondata=function(e,i,o){if(e)r.ondata(e,i,o),r.terminate();else if(d+=i.length,f.push(i),o){var s=new n(16);ct(s,0,134695760),ct(s,4,t.crc),ct(s,8,d),ct(s,12,t.size),f.push(s),v.c=d,v.b=u+d+16,v.crc=t.crc,v.size=t.size,c&&v.r(),c=1}else c&&l()},this.u.push(v)}},t.prototype.end=function(){var t=this;2&this.d?this.ondata(I(4+8*(1&this.d),0,1),null,!0):(this.d?this.e():this.u.push({r:function(){1&t.d&&(t.u.splice(-1,1),t.e())},t:function(){}}),this.d=3)},t.prototype.e=function(){for(var t=0,r=0,e=0,i=0,o=this.u;i<o.length;i++)e+=46+(h=o[i]).f.length+un(h.extra)+(h.o?h.o.length:0);for(var s=new n(e+22),a=0,u=this.u;a<u.length;a++){var h;hn(s,t,h=u[a],h.f,h.u,-h.c-2,r,h.o),t+=46+h.f.length+un(h.extra)+(h.o?h.o.length:0),r+=h.b}fn(s,t,this.u.length,e,r),this.ondata(null,s,!0),this.d=2},t.prototype.terminate=function(){for(var t=0,n=this.u;t<n.length;t++)n[t].t();this.d=2},t}();function dn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i={};Rt(t,"",i,r);var o=Object.keys(i),s=o.length,a=0,u=0,h=s,f=Array(s),l=[],c=function(){for(var t=0;t<l.length;++t)l[t]()},p=function(t,n){xn((function(){e(t,n)}))};xn((function(){p=e}));var v=function(){var t=new n(u+22),r=a,e=u-a;u=0;for(var i=0;i<h;++i){var o=f[i];try{var s=o.c.length;hn(t,u,o,o.f,o.u,s);var l=30+o.f.length+un(o.extra),c=u+l;t.set(o.c,c),hn(t,a,o,o.f,o.u,s,u,o.m),a+=16+l+(o.m?o.m.length:0),u=c+s}catch(t){return p(t,null)}}fn(t,a,f.length,e,r),p(null,t)};s||v();for(var d=function(t){var n=o[t],r=i[n],e=r[0],h=r[1],d=Y(),g=e.length;d.p(e);var y=nn(n),m=y.length,b=h.comment,w=b&&nn(b),x=w&&w.length,z=un(h.extra),k=0==h.level?0:8,M=function(r,e){if(r)c(),p(r,null);else{var i=e.length;f[t]=Q(h,{size:g,crc:d.d(),c:e,f:y,m:w,u:m!=n.length||w&&b.length!=x,compression:k}),a+=30+m+z+i,u+=76+2*(m+z)+(x||0)+i,--s||v()}};if(m>65535&&M(I(11,0,1),null),k)if(g<16e4)try{M(null,kt(e,h))}catch(t){M(t,null)}else l.push(zt(e,h,M));else M(null,e)},g=0;g<h;++g)d(g);return c}function gn(t,r){r||(r={});var e={},i=[];Rt(t,"",e,r);var o=0,s=0;for(var a in e){var u=e[a],h=u[0],f=u[1],l=0==f.level?0:8,c=(M=nn(a)).length,p=f.comment,v=p&&nn(p),d=v&&v.length,g=un(f.extra);c>65535&&I(11);var y=l?kt(h,f):h,m=y.length,b=Y();b.p(h),i.push(Q(f,{size:h.length,crc:b.d(),c:y,f:M,m:v,u:c!=a.length||v&&p.length!=d,o:o,compression:l})),o+=30+c+g+m,s+=76+2*(c+g)+(d||0)+m}for(var w=new n(s+22),x=o,z=s-o,k=0;k<i.length;++k){var M;hn(w,(M=i[k]).o,M,M.f,M.u,M.c.length);var S=30+M.f.length+un(M.extra);w.set(M.c,M.o+S),hn(w,o,M,M.f,M.u,M.c.length,M.o,M.m),o+=16+S+(M.m?M.m.length:0)}return fn(w,o,i.length,z,x),w}_e.Zip=vn,_e.zip=dn,_e.zipSync=gn;var yn=function(){function t(){}return t.prototype.push=function(t,n){this.ondata(null,t,n)},t.compression=0,t}();_e.UnzipPassThrough=yn;var mn=function(){function t(){var t=this;this.i=new Mt((function(n,r){t.ondata(null,n,r)}))}return t.prototype.push=function(t,n){try{this.i.push(t,n)}catch(t){this.ondata(t,null,n)}},t.compression=8,t}();_e.UnzipInflate=mn;var bn=function(){function t(t,n){var r=this;n<32e4?this.i=new Mt((function(t,n){r.ondata(null,t,n)})):(this.i=new St((function(t,n,e){r.ondata(t,n,e)})),this.terminate=this.i.terminate)}return t.prototype.push=function(t,n){this.i.terminate&&(t=D(t,0)),this.i.push(t,n)},t.compression=8,t}();_e.AsyncUnzipInflate=bn;var wn=function(){function t(t){this.onfile=t,this.k=[],this.o={0:yn},this.p=N}return t.prototype.push=function(t,r){var e=this;if(this.onfile||I(5),this.p||I(4),this.c>0){var i=Math.min(this.c,t.length),o=t.subarray(0,i);if(this.c-=i,this.d?this.d.push(o,!this.c):this.k[0].push(o),(t=t.subarray(i)).length)return this.push(t,r)}else{var s=0,a=0,u=void 0,h=void 0;this.p.length?t.length?((h=new n(this.p.length+t.length)).set(this.p),h.set(t,this.p.length)):h=this.p:h=t;for(var f=h.length,l=this.c,c=l&&this.d,p=function(){var t,n=ft(h,a);if(67324752==n){s=1,u=a,v.d=null,v.c=0;var r=ht(h,a+6),i=ht(h,a+8),o=2048&r,c=8&r,p=ht(h,a+26),d=ht(h,a+28);if(f>a+30+p+d){var g=[];v.k.unshift(g),s=2;var y,m=ft(h,a+18),b=ft(h,a+22),w=rn(h.subarray(a+30,a+=30+p),!o);4294967295==m?(t=c?[-2]:an(h,a),m=t[0],b=t[1]):c&&(m=-1),a+=d,v.c=m;var x={name:w,compression:i,start:function(){if(x.ondata||I(5),m){var t=e.o[i];t||x.ondata(I(14,"unknown compression type "+i,1),null,!1),(y=m<0?new t(w):new t(w,m,b)).ondata=function(t,n,r){x.ondata(t,n,r)};for(var n=0,r=g;n<r.length;n++)y.push(r[n],!1);e.k[0]==g&&e.c?e.d=y:y.push(N,!0)}else x.ondata(null,N,!0)},terminate:function(){y&&y.terminate&&y.terminate()}};m>=0&&(x.size=m,x.originalSize=b),v.onfile(x)}return"break"}if(l){if(134695760==n)return u=a+=12+(-2==l&&8),s=3,v.c=0,"break";if(33639248==n)return u=a-=4,s=3,v.c=0,"break"}},v=this;a<f-4&&"break"!==p();++a);if(this.p=N,l<0){var d=h.subarray(0,s?u-12-(-2==l&&8)-(134695760==ft(h,u-16)&&4):a);c?c.push(d,!!s):this.k[+(2==s)].push(d)}if(2&s)return this.push(h.subarray(a),r);this.p=h.subarray(a)}r&&(this.c&&I(13),this.p=null)},t.prototype.register=function(t){this.o[t.compression]=t},t}();_e.Unzip=wn;var xn="function"==typeof queueMicrotask?queueMicrotask:"function"==typeof setTimeout?setTimeout:function(t){t()};function zn(t,r,e){e||(e=r,r={}),"function"!=typeof e&&I(7);var i=[],o=function(){for(var t=0;t<i.length;++t)i[t]()},s={},a=function(t,n){xn((function(){e(t,n)}))};xn((function(){a=e}));for(var u=t.length-22;101010256!=ft(t,u);--u)if(!u||t.length-u>65558)return a(I(13,0,1),null),o;var h=ht(t,u+8);if(h){var f=h,l=ft(t,u+16),c=4294967295==l||65535==f;if(c){var p=ft(t,u-12);(c=101075792==ft(t,p))&&(f=h=ft(t,p+32),l=ft(t,p+48))}for(var v=r&&r.filter,d=function(r){var e=sn(t,l,c),u=e[0],f=e[1],p=e[2],d=e[3],g=e[4],y=on(t,e[5]);l=g;var m=function(t,n){t?(o(),a(t,null)):(n&&(s[d]=n),--h||a(null,s))};if(!v||v({name:d,size:f,originalSize:p,compression:u}))if(u)if(8==u){var b=t.subarray(y,y+f);if(p<524288||f>.8*p)try{m(null,Tt(b,{out:new n(p)}))}catch(t){m(t,null)}else i.push(At(b,{size:p},m))}else m(I(14,"unknown compression type "+u,1),null);else m(null,D(t,y,y+f));else m(null,null)},g=0;g<f;++g)d()}else a(null,{});return o}function kn(t,r){for(var e={},i=t.length-22;101010256!=ft(t,i);--i)(!i||t.length-i>65558)&&I(13);var o=ht(t,i+8);if(!o)return{};var s=ft(t,i+16),a=4294967295==s||65535==o;if(a){var u=ft(t,i-12);(a=101075792==ft(t,u))&&(o=ft(t,u+32),s=ft(t,u+48))}for(var h=r&&r.filter,f=0;f<o;++f){var l=sn(t,s,a),c=l[0],p=l[1],v=l[2],d=l[3],g=l[4],y=on(t,l[5]);s=g,h&&!h({name:d,size:p,originalSize:v,compression:c})||(c?8==c?e[d]=Tt(t.subarray(y,y+p),{out:new n(v)}):I(14,"unknown compression type "+c):e[d]=D(t,y,y+p))}return e}_e.unzip=zn,_e.unzipSync=kn;return _e});</script>
+<script>/* Moteur : lecture des fichiers + calcul. Fonctionne dans le navigateur et dans Node (tests). */
+var Engine = (function () {
+  'use strict';
+  var FF = (typeof fflate !== 'undefined') ? fflate : (typeof require !== 'undefined' ? require('fflate') : null);
+
+  var norm = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  var normRef = function (s) { return String(s == null ? '' : s).trim().toUpperCase(); };
+  var isoToDays = function (s) {
+    s = String(s).trim();
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s); if (m) return Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5;
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s); if (m) return Date.UTC(+m[3], m[2] - 1, +m[1]) / 864e5;
+    var n = parseFloat(s); if (n > 20000 && n < 80000) return Math.floor(n) - 25569;
+    return NaN;
+  };
+  var weekOf = function (d) { return Math.floor((d + 3) / 7); };            // semaine commençant le lundi
+  var weekStart = function (w) { return w * 7 - 3; };
+  var monthOf = function (d) { var t = new Date(d * 864e5); return t.getUTCFullYear() * 12 + t.getUTCMonth(); };
+  var monthDays = function (mi) { var y = Math.floor(mi / 12), m = mi % 12; return new Date(Date.UTC(y, m + 1, 1) - 864e5).getUTCDate(); };
+  var num = function (v) { if (typeof v === 'number') return v; if (v == null || v === '') return 0; var n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+  var tick = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
+  var unesc = function (s) { return s.indexOf('&') < 0 ? s : s.replace(/&(lt|gt|amp|quot|apos|#x?[0-9a-fA-F]+);/g, function (_, e) { return e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? "'" : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)); }); };
+
+  // Correspondance des en-têtes (noms normalisés acceptés)
+  var H = {
+    date: ['date', 'semaine', 'datesemaine'],
+    ens: ['enseigne', 'client'],
+    ref: ['refwtt', 'arref', 'art', 'article', 'reference', 'ref', 'codearticle', 'refarticle'],
+    des: ['designation', 'ardesign', 'design', 'libelle', 'description'],
+    sup: ['editeur', 'editeurfournisseur', 'fournisseur', 'marque', 'supplier'],
+    sales: ['ventes', 'vente', 'qtevendue', 'sorties'],
+    stock: ['stock', 'stockdispo', 'disponible', 'dispo', 'stockwtt'],
+    stockEnt: ['stockentrepot'],
+    qty: ['qte', 'quantite', 'qty', 'qtecommandee'],
+    dfact: ['datefact', 'datefacture'],
+    dliv: ['datelivr', 'datelivraison', 'datelivrprevue'],
+    dcmd: ['datecmde', 'datecommande'],
+    amt: ['montbrut', 'cabrut', 'netfacture', 'canet', 'montant'],
+    po: ['encommande', 'commandefournisseur', 'commandesfournisseur', 'qteencommande', 'attendu', 'enattente', 'po', 'cdefournisseur'],
+    col: ['colisage', 'pcb', 'carton', 'moq', 'conditionnement'],
+    pa: ['prixachat', 'pa', 'cout', 'coutachat', 'prixdachat', 'pmp'],
+    pv: ['arprixven', 'prixvente', 'prixventeht', 'tarif', 'pvht']
+  };
+  function mapHeader(cells, fields) {
+    var n = cells.map(norm), out = {};
+    fields.forEach(function (f) {
+      var list = H[f];
+      for (var j = 0; j < list.length && out[f] == null; j++) { var i = n.indexOf(list[j]); if (i >= 0 && Object.values(out).indexOf(i) < 0) out[f] = i; }
+    });
+    return out;
+  }
+
+  /* ---------- CSV ---------- */
+  function splitLine(line, sep) {
+    if (line.indexOf('"') < 0) return line.split(sep);
+    var out = [], cur = '', q = false;
+    for (var i = 0; i < line.length; i++) {
+      var c = line[i];
+      if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
+    }
+    out.push(cur); return out;
+  }
+  async function readText(file) {
+    var buf = new Uint8Array(await file.arrayBuffer());
+    var t = new TextDecoder('utf-8').decode(buf);
+    if (t.indexOf('\uFFFD') >= 0) t = new TextDecoder('windows-1252').decode(buf);
+    return t.replace(/^\uFEFF/, '');
+  }
+  async function csvRows(file, onProgress) {
+    var text = await readText(file);
+    var lines = text.split(/\r?\n/);
+    var h = lines[0];
+    var sep = [';', '\t', ','].sort(function (a, b) { return h.split(b).length - h.split(a).length; })[0];
+    return { sep: sep, header: splitLine(h, sep).map(function (s) { return s.trim(); }), lines: lines };
+  }
+
+  /* Sorties caisse : CSV hebdomadaire par enseigne */
+  async function parseSellout(file, onProgress) {
+    var c = await csvRows(file);
+    var hm = mapHeader(c.header, ['date', 'ens', 'ref', 'des', 'sup', 'sales', 'stock', 'stockEnt']);
+    var miss = ['date', 'ref', 'sales'].filter(function (f) { return hm[f] == null; });
+    if (miss.length) throw new Error('Colonnes introuvables dans le CSV : ' + miss.join(', ') + '. En-têtes lus : ' + c.header.join(' | '));
+    var refs = {}, supForms = {}, last = -Infinity, rows = 0;
+    var lines = c.lines;
+    for (var i = 1; i < lines.length; i++) {
+      var L = lines[i]; if (!L) continue;
+      var a = splitLine(L, c.sep);
+      var ref = normRef(a[hm.ref]); if (!ref) continue;
+      var d = isoToDays(a[hm.date]); if (!isFinite(d)) continue;
+      rows++;
+      var w = weekOf(d); if (w > last) last = w;
+      var r = refs[ref] || (refs[ref] = { sup: '', des: '', w: {}, m: {}, st: {} });
+      var q = num(a[hm.sales]);
+      r.w[w] = (r.w[w] || 0) + q;
+      var mo = monthOf(d); r.m[mo] = (r.m[mo] || 0) + q;
+      if (hm.des != null && a[hm.des]) r.des = a[hm.des].trim();
+      if (hm.sup != null && a[hm.sup] && a[hm.sup].trim()) {
+        var sRaw = a[hm.sup].trim(), k = norm(sRaw);
+        r.sup = k;
+        var f = supForms[k] || (supForms[k] = {}); f[sRaw] = (f[sRaw] || 0) + 1;
+      }
+      if (hm.stock != null) {
+        var e = hm.ens != null ? a[hm.ens] : '';
+        var s = num(a[hm.stock]) + (hm.stockEnt != null ? num(a[hm.stockEnt]) : 0);
+        var cur = r.st[e];
+        if (!cur || cur[0] <= w) r.st[e] = [w, s];
+      }
+      if (onProgress && (i & 32767) === 0) { onProgress(i / lines.length); await tick(); }
+    }
+    var supNames = {};
+    Object.keys(supForms).forEach(function (k) {
+      var f = supForms[k], best = Object.keys(f).sort(function (a, b) { return f[b] - f[a]; })[0];
+      if (best === best.toUpperCase() && best.length > 3) { var alt = Object.keys(f).filter(function (x) { return x !== x.toUpperCase(); })[0]; if (alt) best = alt; }
+      supNames[k] = best;
+    });
+    // Stock enseignes : dernière valeur connue par enseigne, si elle date de moins de 5 semaines
+    Object.keys(refs).forEach(function (k) {
+      var r = refs[k], tot = 0;
+      Object.keys(r.st).forEach(function (e) { if (r.st[e][0] >= last - 4) tot += r.st[e][1]; });
+      r.rs = tot; delete r.st;
+      // ne garder que 60 semaines d'historique hebdo
+      Object.keys(r.w).forEach(function (w) { if (+w < last - 60) delete r.w[w]; });
+    });
+    return { lastWeek: last, refs: refs, supNames: supNames, rows: rows, name: file.name };
+  }
+
+  /* ---------- XLSX en flux (le fichier peut faire > 700 Mo une fois décompressé) ---------- */
+  async function zipPass(file, want, onProgress, p0, p1) {
+    var unz = new FF.Unzip(), err = null;
+    unz.register(FF.UnzipInflate);
+    unz.onfile = function (f) {
+      var h = want(f.name); if (!h) return;
+      f.ondata = function (e, dat, fin) { if (e) { err = e; return; } try { h(dat, fin); } catch (x) { err = x; } };
+      f.start();
+    };
+    var reader = file.stream().getReader(), read = 0, t = Date.now();
+    for (;;) {
+      var r = await reader.read();
+      if (r.done) break;
+      unz.push(r.value); read += r.value.length;
+      if (err) throw err;
+      if (Date.now() - t > 60) { t = Date.now(); if (onProgress) onProgress(p0 + (p1 - p0) * read / file.size); await tick(); }
+    }
+    unz.push(new Uint8Array(0), true);
+    if (err) throw err;
+  }
+  function collect() { var parts = [], dec = new TextDecoder(); var o = function (d, fin) { parts.push(dec.decode(d, { stream: !fin })); }; o.text = function () { return parts.join(''); }; return o; }
+  function parseSST(x) {
+    var out = [], re = /<si>([\s\S]*?)<\/si>/g, m;
+    while ((m = re.exec(x))) {
+      var inner = m[1].replace(/<rPh[\s\S]*?<\/rPh>/g, ''), s = '', tr = /<t[^>]*>([^<]*)<\/t>/g, t;
+      while ((t = tr.exec(inner))) s += t[1];
+      out.push(unesc(s));
+    }
+    return out;
+  }
+  var colIdx = function (L) { var n = 0; for (var i = 0; i < L.length; i++) n = n * 26 + L.charCodeAt(i) - 64; return n - 1; };
+
+  // Lecteur de feuille en flux : appelle onRow(tableau de valeurs) pour chaque ligne
+  function sheetStream(sst, onRow) {
+    var dec = new TextDecoder(), buf = '';
+    var rowRe = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, cRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+    function rows(part) {
+      rowRe.lastIndex = 0; var m;
+      while ((m = rowRe.exec(part))) {
+        var vals = [], body = m[1]; if (!body) { onRow(vals); continue; }
+        cRe.lastIndex = 0; var c, pos = 0;
+        while ((c = cRe.exec(body))) {
+          var at = c[1], inner = c[2], ri = at.indexOf('r="'), ci = pos;
+          if (ri >= 0) { var j = ri + 3, L = ''; while (at.charCodeAt(j) >= 65 && at.charCodeAt(j) <= 90) L += at[j++]; ci = colIdx(L); }
+          pos = ci + 1;
+          if (!inner) continue;
+          var ti = at.indexOf(' t="'), t = ti >= 0 ? at.slice(ti + 4, at.indexOf('"', ti + 4)) : 'n', v;
+          if (t === 'inlineStr') { var it = /<t[^>]*>([^<]*)<\/t>/.exec(inner); v = it ? unesc(it[1]) : ''; }
+          else {
+            var vi = inner.indexOf('<v>'); if (vi < 0) continue;
+            var raw = inner.slice(vi + 3, inner.indexOf('</v>', vi));
+            v = t === 's' ? (sst[+raw] || '') : t === 'n' ? +raw : unesc(raw);
+          }
+          vals[ci] = v;
+        }
+        onRow(vals);
+      }
+    }
+    return function (dat, fin) {
+      buf += dec.decode(dat, { stream: !fin });
+      var e = buf.lastIndexOf('</row>');
+      if (fin) { rows(buf); buf = ''; return; }
+      if (e < 0) { var e2 = buf.lastIndexOf('/>'); if (buf.length < 1e6 || e2 < 0) return; e = e2 - 4; }
+      rows(buf.slice(0, e + 6)); buf = buf.slice(e + 6);
+    };
+  }
+
+  // Lit tous les onglets d'un classeur. handlers(sheetName) -> {fields, onHeader(hm,name)->bool, onRow(vals)}
+  async function readWorkbook(file, makeSink, onProgress) {
+    var wb = collect(), rels = collect(), sstC = collect();
+    await zipPass(file, function (n) { return n === 'xl/workbook.xml' ? wb : n === 'xl/_rels/workbook.xml.rels' ? rels : n === 'xl/sharedStrings.xml' ? sstC : null; }, onProgress, 0, 0.1);
+    var sst = parseSST(sstC.text());
+    var relMap = {}, m, re = /<Relationship\b([^>]*)\/?>/g;
+    var rt = rels.text();
+    while ((m = re.exec(rt))) { var id = /Id="([^"]+)"/.exec(m[1]), tg = /Target="([^"]+)"/.exec(m[1]); if (id && tg) relMap[id[1]] = tg[1].replace(/^\/?(xl\/)?/, 'xl/'); }
+    var names = {}, sre = /<sheet\b([^>]*)\/?>/g, wt = wb.text();
+    while ((m = sre.exec(wt))) { var nm = /name="([^"]*)"/.exec(m[1]), rid = /r:id="([^"]+)"/.exec(m[1]); if (nm && rid && relMap[rid[1]]) names[relMap[rid[1]]] = unesc(nm[1]); }
+    var sinks = {};
+    await zipPass(file, function (n) {
+      if (!/^xl\/worksheets\/[^/]+\.xml$/.test(n)) return null;
+      var sink = makeSink(names[n] || n), hdr = null, k = 0;
+      sinks[n] = sink;
+      return sheetStream(sst, function (vals) {
+        if (sink.skip) return;
+        if (!hdr) { if (++k > 30) { sink.skip = true; return; } hdr = sink.header(vals) ; return; }
+        sink.row(vals);
+      });
+    }, onProgress, 0.1, 1);
+    return sinks;
+  }
+
+  /* Excel : onglet factures + onglet carnet de commandes */
+  async function parseSales(file, onProgress) {
+    var si = { refs: {}, lastDay: -Infinity, rows: 0, sheet: '' }, cmd = { refs: {}, rows: 0, sheet: '' }, seen = [];
+    var FIELDS = ['ref', 'des', 'qty', 'dfact', 'dliv', 'dcmd', 'amt', 'ens'];
+    await readWorkbook(file, function (name) {
+      var hm = null, role = null, sink = {};
+      sink.header = function (vals) {
+        var cells = []; for (var i = 0; i < vals.length; i++) cells[i] = vals[i] == null ? '' : String(vals[i]);
+        var h = mapHeader(cells, FIELDS);
+        if (h.ref == null || h.qty == null) return null;
+        hm = h;
+        var nn = norm(name);
+        role = (h.dfact != null || /factur|vente/.test(nn)) && !/commande|carnet|cmde/.test(nn) ? 'si' : 'cmd';
+        if (role === 'si' && si.sheet) role = 'cmd';
+        if (role === 'cmd' && cmd.sheet) role = 'si';
+        (role === 'si' ? si : cmd).sheet = name;
+        seen.push(name);
+        return true;
+      };
+      sink.row = function (v) {
+        var ref = normRef(v[hm.ref]); if (!ref || ref[0] === 'Z') return;
+        var q = num(v[hm.qty]); if (!q) return;
+        if (role === 'si') {
+          var dv = v[hm.dfact != null ? hm.dfact : hm.dliv != null ? hm.dliv : hm.dcmd];
+          var d = typeof dv === 'number' ? Math.floor(dv) - 25569 : isoToDays(dv);
+          if (!isFinite(d) || d < 0) return;
+          si.rows++;
+          if (d > si.lastDay) si.lastDay = d;
+          var r = si.refs[ref] || (si.refs[ref] = { des: '', w: {}, m: {}, a: {} });
+          var w = weekOf(d), mo = monthOf(d);
+          r.w[w] = (r.w[w] || 0) + q; r.m[mo] = (r.m[mo] || 0) + q;
+          if (hm.amt != null) r.a[mo] = (r.a[mo] || 0) + num(v[hm.amt]);
+          if (hm.des != null && v[hm.des]) r.des = String(v[hm.des]).trim();
+        } else {
+          cmd.rows++;
+          var c = cmd.refs[ref] || (cmd.refs[ref] = { des: '', q: 0, d: {} });
+          c.q += q;
+          var lv = hm.dliv != null ? v[hm.dliv] : null, ld = typeof lv === 'number' && lv >= 1 ? Math.floor(lv) - 25569 : (lv && typeof lv === 'string' ? isoToDays(lv) : NaN);
+          var key = isFinite(ld) ? monthOf(ld) : 0; c.d[key] = (c.d[key] || 0) + q;
+          if (hm.des != null && v[hm.des]) c.des = String(v[hm.des]).trim();
+        }
+      };
+      return sink;
+    }, onProgress);
+    if (!si.sheet) throw new Error("Aucun onglet de factures reconnu (il faut au moins les colonnes article et quantité). Onglets lus : " + (seen.join(', ') || 'aucun'));
+    var lw = weekOf(si.lastDay);
+    Object.keys(si.refs).forEach(function (k) { var r = si.refs[k]; Object.keys(r.w).forEach(function (w) { if (+w < lw - 60) delete r.w[w]; }); });
+    si.name = file.name; cmd.name = file.name;
+    return { si: si, cmd: cmd };
+  }
+
+  /* Fichier stock WTT : un ou plusieurs dépôts (colonnes StkDispo_X / StkATerm_X), fournisseur, prix */
+  async function parseStock(file, onProgress) {
+    var FIELDS = ['ref', 'des', 'stock', 'po', 'col', 'pa', 'pv', 'sup'], out = { refs: {}, rows: 0, name: file.name, depots: [] }, hm = null, dcols = [];
+    function header(cells) {
+      var h = mapHeader(cells, FIELDS); if (h.ref == null) return false;
+      var dc = [], names = {};
+      cells.forEach(function (raw, i) {
+        var m = /^(?:stk|stock)(dispo|disponible|aterm|aterme)(.*)$/.exec(norm(raw)); if (!m) return;
+        var dep = String(raw).trim().replace(/^(stk|stock)[\s_]*(dispo(nible)?|a[\s_]*terme?)[\s_]*/i, '').trim();
+        if (!dep || /^(ttl|total|tot)$/i.test(dep)) return;
+        dc.push({ i: i, dep: dep, kind: /^aterm/.test(m[1]) ? 't' : 'd' }); names[dep] = 1;
+      });
+      if (!dc.length && h.stock == null && h.po == null) return false;
+      hm = h; dcols = dc; out.depots = dc.length ? Object.keys(names) : ['Stock'];
+      return true;
+    }
+    function row(v) {
+      var ref = normRef(v[hm.ref]); if (!ref || ref[0] === 'Z') return;
+      var r = out.refs[ref] || (out.refs[ref] = { dep: {}, po: 0, col: 1, pa: 0, pv: 0, sup: '', des: '' });
+      out.rows++;
+      if (dcols.length) dcols.forEach(function (c) { var x = r.dep[c.dep] || (r.dep[c.dep] = [0, 0]), n = num(v[c.i]); if (c.kind === 'd') x[0] += n; else x[1] += n; });
+      else if (hm.stock != null) { var y = r.dep.Stock || (r.dep.Stock = [0, 0]), n2 = num(v[hm.stock]); y[0] += n2; y[1] += n2; }
+      if (hm.po != null) r.po += num(v[hm.po]);
+      if (hm.col != null && num(v[hm.col]) > 0) r.col = num(v[hm.col]);
+      if (hm.pa != null && num(v[hm.pa]) > 0) r.pa = num(v[hm.pa]);
+      if (hm.pv != null && num(v[hm.pv]) > 0) r.pv = num(v[hm.pv]);
+      if (hm.sup != null && v[hm.sup] && String(v[hm.sup]).trim()) r.sup = String(v[hm.sup]).trim();
+      if (hm.des != null && v[hm.des]) r.des = String(v[hm.des]).trim();
+    }
+    var cellsOf = function (vals) { var c = []; for (var i = 0; i < vals.length; i++) c[i] = vals[i] == null ? '' : String(vals[i]); return c; };
+    if (/\.xlsx$|\.xlsm$/i.test(file.name)) {
+      var done = false;
+      await readWorkbook(file, function () {
+        var sink = {};
+        sink.header = function (vals) { if (done) return null; if (!header(cellsOf(vals))) return null; done = true; return true; };
+        sink.row = function (v) { row(v); };
+        return sink;
+      }, onProgress);
+    } else {
+      var c = await csvRows(file);
+      if (header(c.header)) for (var i = 1; i < c.lines.length; i++) if (c.lines[i]) row(splitLine(c.lines[i], c.sep));
+    }
+    if (!hm) throw new Error('Il faut au moins une colonne référence et des colonnes de stock (ex. StkDispo_DEPOT ou Stock).');
+    return out;
+  }
+
+  /* ---------- Calcul ---------- */
+  var DEFAULTS = { stockMode: 'dispo', depOff: {}, n: 12, base: 'max', season: true, lead: 2, ss: 4, horizon: 6, adjRet: true, retCover: 6, minActive: true, leadSup: {} };
+
+  function compute(D, P, today) {
+    P = Object.assign({}, DEFAULTS, P || {});
+    var so = D.so || { refs: {}, supNames: {}, lastWeek: -Infinity }, si = D.si || { refs: {}, lastDay: -Infinity }, cmd = D.cmd || { refs: {} }, stk = D.stk || { refs: {} };
+    var t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    var todayDays = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5;
+    var cur = t.getFullYear() * 12 + t.getMonth();
+    var remFrac = (monthDays(cur) - t.getDate() + 1) / monthDays(cur);
+    // fenêtres de vitesse
+    var soEnd = so.lastWeek, siEnd = weekOf(si.lastDay);
+    if (isFinite(siEnd) && si.lastDay - weekStart(siEnd) < 4) siEnd -= 1; // semaine en cours incomplète
+    var n = Math.max(1, P.n | 0);
+    var sumW = function (w, end) { var s = 0; if (!w) return 0; for (var k = end - n + 1; k <= end; k++) s += w[k] || 0; return s; };
+
+    var supNames = Object.assign({}, so.supNames);
+    var supName = function (k) { return k ? (supNames[k] || k) : ''; };
+    var all = {};
+    [so.refs, si.refs, cmd.refs, stk.refs].forEach(function (o) { Object.keys(o).forEach(function (k) { all[k] = 1; }); });
+
+    // fournisseur de chaque référence
+    var supOf = {};
+    Object.keys(all).forEach(function (k) {
+      var s = (stk.refs[k] && stk.refs[k].sup ? norm(stk.refs[k].sup) : '') || (so.refs[k] && so.refs[k].sup) || '';
+      if (s && !supNames[s] && stk.refs[k]) supNames[s] = stk.refs[k].sup;
+      supOf[k] = s || '_na';
+    });
+
+    // saisonnalité par fournisseur à partir des factures (mois complets)
+    var lastFullM = isFinite(si.lastDay) ? monthOf(si.lastDay + 1) - 1 : cur - 1;
+    var supM = {}, glob = {};
+    Object.keys(si.refs).forEach(function (k) {
+      var m = si.refs[k].m, s = supOf[k], o = supM[s] || (supM[s] = {});
+      Object.keys(m).forEach(function (mo) { mo = +mo; if (mo > lastFullM) return; o[mo] = (o[mo] || 0) + m[mo]; glob[mo] = (glob[mo] || 0) + m[mo]; });
+    });
+    function index(o) {
+      var ks = Object.keys(o).map(Number); if (!ks.length) return null;
+      var first = Math.min.apply(null, ks); if (lastFullM - first < 11) return null;
+      var acc = [], cnt = [];
+      for (var mo = first; mo <= lastFullM; mo++) { var c = mo % 12; acc[c] = (acc[c] || 0) + Math.max(0, o[mo] || 0); cnt[c] = (cnt[c] || 0) + 1; }
+      var avg = [], tot = 0; for (var c2 = 0; c2 < 12; c2++) { avg[c2] = cnt[c2] ? acc[c2] / cnt[c2] : 0; tot += avg[c2]; }
+      if (tot <= 0) return null;
+      return avg.map(function (a) { return a / (tot / 12); });
+    }
+    var gIdx = index(glob), sIdx = {};
+    Object.keys(supM).forEach(function (s) {
+      var o = supM[s], last12 = 0; for (var mo = lastFullM - 11; mo <= lastFullM; mo++) last12 += o[mo] || 0;
+      sIdx[s] = last12 >= 300 ? (index(o) || gIdx) : gIdx;
+    });
+    function refIdx(idx, endWeek) {
+      if (!idx) return 1; var s = 0;
+      for (var k = endWeek - n + 1; k <= endWeek; k++) s += idx[monthOf(weekStart(k) + 3) % 12];
+      return s / n || 1;
+    }
+
+    var months = [], H = Math.max(1, P.horizon | 0);
+    for (var i = 0; i < H; i++) months.push(cur + i);
+    var res = {}, refsOut = [];
+    var refWindowEnd = isFinite(siEnd) ? siEnd : soEnd;
+
+    Object.keys(all).forEach(function (k) {
+      var a = so.refs[k], b = si.refs[k], c = cmd.refs[k], s = stk.refs[k];
+      var vso = a && isFinite(soEnd) ? Math.max(0, sumW(a.w, soEnd) / n) : 0;
+      var vsi = b && isFinite(siEnd) ? Math.max(0, sumW(b.w, siEnd) / n) : 0;
+      var v = P.base === 'si' ? vsi : P.base === 'so' ? vso : P.base === 'avg' ? (vso && vsi ? (vso + vsi) / 2 : vso || vsi) : Math.max(vso, vsi);
+      var back = c ? c.q : 0;
+      if (P.minActive && !v && !back) return;
+      var sup = supOf[k];
+      var lead = Math.max(0, Math.round(P.leadSup[sup] != null ? P.leadSup[sup] : P.lead));
+      var idx = P.season ? (sIdx[sup] || gIdx) : null, ri = refIdx(idx, refWindowEnd);
+      var fc = function (mo) { var f = idx ? Math.min(3, Math.max(0.25, idx[mo % 12] / ri)) : 1; return v * monthDays(mo) / 7 * f; };
+      var aterm = P.stockMode === 'aterm', stockW = 0;
+      if (s) { if (s.dep) Object.keys(s.dep).forEach(function (dn) { if (!P.depOff[dn]) stockW += s.dep[dn][aterm ? 1 : 0]; }); else stockW = s.s || 0; }
+      var po = s ? s.po : 0, col = s && s.col > 0 ? s.col : 1;
+      var rs = a ? a.rs || 0 : 0;
+      var surplus = P.adjRet && a ? Math.max(0, rs - P.retCover * vso) : 0;
+      var st = stockW + po, plan = new Array(H).fill(0), late = 0, dem = [];
+      var cmdBy = {}; if (c && !aterm) Object.keys(c.d).forEach(function (mo) { var m = +mo, key = m <= cur ? cur : m; cmdBy[key] = (cmdBy[key] || 0) + c.d[mo]; });
+      var KM = H + lead;
+      for (var j = 0; j < KM; j++) {
+        var mo = cur + j, d = fc(mo) * (j === 0 ? remFrac : 1);
+        if (surplus > 0) { var u = Math.min(surplus, d); d -= u; surplus -= u; }
+        dem.push(d);
+        st -= d + (cmdBy[mo] || 0);
+        var ss = P.ss * fc(mo + 1) / (monthDays(mo + 1) / 7);
+        if (st < ss) {
+          var need = Math.ceil((ss - st) / col - 1e-9) * col;
+          st += need;
+          var om = j - lead;
+          if (om < 0) { late += need; om = 0; }
+          if (om < H) plan[om] += need;
+        }
+      }
+      var desc = (a && a.des) || (b && b.des) || (c && c.des) || (s && s.des) || '';
+      var q12 = 0, ca12 = 0; if (b) for (var mo2 = lastFullM - 11; mo2 <= lastFullM; mo2++) { q12 += b.m[mo2] || 0; ca12 += b.a[mo2] || 0; }
+      var price = s && s.pa ? s.pa : s && s.pv ? s.pv : (q12 > 0 && ca12 > 0 ? ca12 / q12 : 0);
+      var tot = plan.reduce(function (x, y) { return x + y; }, 0);
+      var row = { ref: k, des: desc, sup: sup, vso: vso, vsi: vsi, v: v, rs: rs, cov: vso > 0 ? rs / vso : null, back: back, stock: stockW, po: po, col: col, price: price, priceSrc: s && s.pa ? 'pa' : s && s.pv ? 'tarif' : 'moy', plan: plan, late: late, total: tot, value: tot * price, demand: dem.slice(0, H).reduce(function (x, y) { return x + y; }, 0) };
+      refsOut.push(row);
+      var R = res[sup] || (res[sup] = { sup: sup, name: sup === '_na' ? 'Fournisseur non identifié' : supName(sup), plan: new Array(H).fill(0), val: new Array(H).fill(0), late: 0, total: 0, value: 0, refs: 0, lead: lead });
+      for (var x = 0; x < H; x++) { R.plan[x] += plan[x]; R.val[x] += plan[x] * price; }
+      R.late += late; R.total += tot; R.value += tot * price; R.refs++;
+    });
+    var sups = Object.keys(res).map(function (k) { return res[k]; }).sort(function (a, b) { return (b.value - a.value) || (b.total - a.total); });
+    return { months: months, sups: sups, refs: refsOut, soEnd: soEnd, siEnd: siEnd, siLast: si.lastDay, remFrac: remFrac, hasStock: !!(D.stk && Object.keys(D.stk.refs).length), seasonal: !!gIdx, todayDays: todayDays };
+  }
+
+  return { parseSellout: parseSellout, parseSales: parseSales, parseStock: parseStock, compute: compute, DEFAULTS: DEFAULTS, weekStart: weekStart, norm: norm };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
+const nf1=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const keur=v=>v>=1e6?nf1.format(v/1e6)+' M€':v>=1e4?nf.format(v/1e3)+' k€':eur.format(v);
+const MN=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const MF=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const mLabel=mi=>MN[mi%12]+' '+String(Math.floor(mi/12)).slice(2);
+const dLabel=d=>{const t=new Date(d*864e5);return t.getUTCDate()+' '+MN[t.getUTCMonth()]+' '+t.getUTCFullYear()};
+const KEY='prevAchats.params.v1';
+let P=Object.assign({},Engine.DEFAULTS);
+try{Object.assign(P,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+let D={},R=null,selSup=null,sortK='m0',sortDir=-1,page=0,ssort='m0',dfilt='m0',folded=false;
+
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('prevAchats',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+async function save(k,v){try{const db=await idb();const tx=db.transaction('d','readwrite');v==null?tx.objectStore('d').delete(k):tx.objectStore('d').put(v,k);await new Promise(r=>{tx.oncomplete=tx.onerror=r})}catch(e){}}
+async function load(k){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('d').objectStore('d').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+
+/* onglets */
+const VIEWS=['synthese','fournisseurs','reglages'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'synthese';VIEWS.forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v);$('t-'+k).tabIndex=k===v?0:-1})}
+addEventListener('hashchange',route);route();
+$('tabs').addEventListener('keydown',e=>{const cur=Math.max(0,VIEWS.indexOf(location.hash.slice(1)||'synthese'));let n=null;if(e.key==='ArrowRight')n=(cur+1)%VIEWS.length;else if(e.key==='ArrowLeft')n=(cur+VIEWS.length-1)%VIEWS.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=VIEWS.length-1;if(n==null)return;e.preventDefault();go(VIEWS[n]);$('t-'+VIEWS[n]).focus()});
+const go=v=>{if(location.hash!=='#'+v)location.hash=v;else route();scrollTo({top:0})};
+
+/* réglages */
+const nums=[['p-lead','lead'],['p-ss','ss'],['p-h','horizon'],['p-rc','retCover']];
+function showParams(){nums.forEach(([i,k])=>$(i).value=P[k]);$('p-n').value=String(P.n);if(!$('p-n').value)$('p-n').value='12';$('p-base').value=P.base;$('p-season').checked=P.season;$('p-adj').checked=P.adjRet;$('p-act').checked=P.minActive;$('p-mode').value=P.stockMode}
+function readParams(){nums.forEach(([i,k])=>{const v=parseFloat($(i).value);if(isFinite(v))P[k]=Math.max(+$(i).min,Math.min(+$(i).max,v))});P.n=+$('p-n').value;P.base=$('p-base').value;P.season=$('p-season').checked;P.adjRet=$('p-adj').checked;P.minActive=$('p-act').checked;P.stockMode=$('p-mode').value;persist()}
+showParams();
+$('v-reglages').addEventListener('change',e=>{if(e.target.dataset.dep!=null){P.depOff=Object.assign({},P.depOff);if(e.target.checked)delete P.depOff[e.target.dataset.dep];else P.depOff[e.target.dataset.dep]=true}readParams();if(D.stk)drawDeps();foldImp();run()});
+$('v-reglages').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const i=$(b.dataset.t);i.value=Math.max(+i.min,Math.min(+i.max,(+i.value||0)+ +b.dataset.d));readParams();showParams();run()});
+$('b-reset').addEventListener('click',()=>{const ls=P.leadSup,dof=P.depOff;P=Object.assign({},Engine.DEFAULTS,{leadSup:ls,depOff:dof});showParams();persist();if(D.stk)drawDeps();run();toast('Réglages par défaut rétablis')});
+function drawDeps(){
+  const tot={},m=P.stockMode==='aterm'?1:0;Object.values(D.stk.refs).forEach(r=>{for(const d in r.dep||{})tot[d]=(tot[d]||0)+r.dep[d][m]});
+  $('deplist').innerHTML=(D.stk.depots||[]).map(d=>`<label class="dep"><input type="checkbox" data-dep="${esc(d)}" ${P.depOff[d]?'':'checked'}><span><b>${esc(d)}</b><small>${nf.format(tot[d]||0)} unités</small></span></label>`).join('');
+}
+
+/* import */
+const OKSVG='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+function setSt(k,txt,cls){const e=$('s-'+k),s=$('d-'+k);e.textContent=txt;s.classList.remove('done','err');if(cls)s.classList.add(cls==='ok'?'done':'err');s.querySelector('.n').innerHTML=cls==='ok'?OKSVG:{so:1,xl:2,stk:3}[k];s.querySelector('.pick').textContent=cls==='ok'?'Remplacer':(k==='so'?'Choisir le CSV':"Choisir l'Excel")}
+function prog(k){const b=$('d-'+k).querySelector('.bar'),i=b.firstElementChild;b.style.display='block';return f=>{i.style.width=Math.round(f*100)+'%'}}
+async function handle(k,file){
+  if(!file)return;
+  folded=false;foldImp();
+  const p=prog(k);setSt(k,'Lecture de '+file.name+'…');
+  const t0=Date.now();
+  try{
+    if(k==='so'){D.so=await Engine.parseSellout(file,p);await save('so',D.so)}
+    else if(k==='xl'){const x=await Engine.parseSales(file,p);D.si=x.si;D.cmd=x.cmd;await save('si',D.si);await save('cmd',D.cmd)}
+    else{D.stk=await Engine.parseStock(file,p);await save('stk',D.stk)}
+    status();run();toast(file.name+' importé en '+nf1.format((Date.now()-t0)/1000)+' s');
+    if(D.so&&D.si&&D.stk)setTimeout(()=>{folded=true;foldImp()},1200);
+  }catch(e){setSt(k,'Fichier non reconnu : '+(e&&e.message||e),'err')}
+  $('d-'+k).querySelector('.bar').style.display='none';
+}
+['so','xl','stk'].forEach(k=>{
+  const inp=$('f-'+k),d=$('d-'+k);
+  inp.addEventListener('change',()=>{handle(k,inp.files[0]);inp.value=''});
+  d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('on')});
+  d.addEventListener('dragleave',()=>d.classList.remove('on'));
+  d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('on');handle(k,e.dataTransfer.files[0])});
+});
+function foldImp(){
+  $('imp').classList.toggle('mini',folded);$('b-fold').hidden=!(D.so&&D.si);
+  const c=[];
+  if(D.so)c.push(['okc',`Caisse : semaine du ${dLabel(Engine.weekStart(D.so.lastWeek))}`]);
+  if(D.si)c.push(['okc',`Factures jusqu'au ${dLabel(D.si.lastDay)}`]);
+  c.push(D.stk?['okc',`Stock : ${(D.stk.depots||[]).filter(d=>!P.depOff[d]).length} dépôt(s) sur ${(D.stk.depots||[]).length}`]:['','Stock non importé']);
+  $('mini').innerHTML=c.map(([k,t])=>`<span class="chip ${k}">${esc(t)}</span>`).join('')+'<button type="button" class="btn" id="b-unfold" style="margin-left:auto">Importer les fichiers de la semaine</button>';
+}
+$('imp').addEventListener('click',e=>{if(e.target.id==='b-unfold'){folded=false;foldImp()}else if(e.target.id==='b-fold'){folded=true;foldImp()}});
+function status(){
+  if(D.so)setSt('so',`${D.so.name} · ${nf.format(Object.keys(D.so.refs).length)} articles · semaine du ${dLabel(Engine.weekStart(D.so.lastWeek))}`,'ok');
+  if(D.si)setSt('xl',`${D.si.name} · ${nf.format(D.si.rows)} lignes facturées · ${nf.format(D.cmd.rows)} en carnet · jusqu'au ${dLabel(D.si.lastDay)}`,'ok');
+  if(D.stk){setSt('stk',`${D.stk.name} · ${nf.format(Object.keys(D.stk.refs).length)} articles · ${(D.stk.depots||[]).length} dépôts`,'ok');drawDeps()}
+  $('asof').textContent=D.so||D.si?`Données au ${dLabel(Math.max(D.si?D.si.lastDay:0,D.so?Engine.weekStart(D.so.lastWeek)+6:0))}`:'Aucune donnée';
+  foldImp();
+}
+
+/* calcul */
+function run(){
+  const has=!!(D.so||D.si);
+  $('x-csv').disabled=$('x-xlsx').disabled=$('x-html').disabled=$('b-html').disabled=!has;
+  $('empty').hidden=has;$('syn').hidden=!has;$('empty2').hidden=has;$('md').hidden=!has;
+  if(!has){R=null;return}
+  R=Engine.compute(D,P,new Date());
+  R.refs.forEach(x=>{x.wk=x.v>0?x.stock/x.v:null;x.m0=x.plan[0]});
+  if(!selSup||!R.sups.find(s=>s.sup===selSup)){const p=R.sups.find(s=>s.sup==='paladone');selSup=(p||R.sups[0]||{}).sup}
+  drawSyn();drawList();drawDet();
+}
+function tag(x){
+  if(x.v>0&&x.stock<=0)return '<span class="tag r">Rupture</span>';
+  if(x.late>0)return '<span class="tag r">En retard</span>';
+  if(x.plan[0]>0)return '<span class="tag o">À commander</span>';
+  if(x.total>0)return '<span class="tag g">Plus tard</span>';
+  return '<span class="tag g">OK</span>';
+}
+function drawSyn(){
+  const sum=f=>R.sups.reduce((a,s)=>a+f(s),0);
+  const m0=sum(s=>s.plan[0]),late=sum(s=>s.late),n0=R.sups.filter(s=>s.plan[0]>0).length;
+  $('headline').innerHTML=`En ${esc(MF[R.months[0]%12])}, commandez <em>${esc(nf.format(m0))}</em> unités auprès de ${esc(n0)} fournisseurs`;
+  const a0=R.refs.filter(x=>x.plan[0]>0).length;
+  $('hsub').textContent=`${nf.format(a0)} articles concernés. Délai par défaut ${P.lead} mois, stock de sécurité ${P.ss} semaines.`;
+  const rupt=R.refs.filter(x=>x.v>0&&x.stock<=0).length;
+  $('kpi').innerHTML=[[nf.format(late),'unités en retard, à passer tout de suite','a','late'],[nf.format(rupt),'articles en rupture de stock WTT','','rupt'],[nf.format(sum(s=>s.total)),`unités sur ${R.months.length} mois`,'','tot'],[nf.format(R.refs.filter(x=>x.total>0).length),`articles à commander sur ${R.months.length} mois`,'','arts']].map(([b,s,c,act])=>`<button type="button" class="kpi ${c||''}" data-act="${act}" title="Voir dans l'onglet Fournisseurs"><b>${esc(b)}</b><span>${esc(s)}</span></button>`).join('');
+  const w=[];
+  if(!R.hasStock)w.push(['red',"Base produits non importée : le stock compte pour 0. Importez le fichier 3 pour un calcul juste."]);
+  else if(D.stk.depots&&D.stk.depots.every(d=>P.depOff[d]))w.push(['red','Aucun dépôt coché dans les réglages : le stock compte pour 0.']);
+  const na=R.sups.find(s=>s.sup==='_na');if(na&&na.total>0)w.push(['',`${nf.format(na.refs)} articles sans fournisseur connu, regroupés sous « Fournisseur non identifié ».`]);
+  $('warns').innerHTML=w.map(([c,t])=>`<div class="alert ${c}">${esc(t)}</div>`).join('');
+  const T=R.months.map((_,i)=>sum(s=>s.plan[i])),mx=Math.max(1,...T);
+  $('mbars').innerHTML=R.months.map((m,i)=>`<button type="button" class="mb${i===0?' cur':''}" data-m="${i}" title="Voir ce mois dans l'onglet Fournisseurs"><span>${esc(i===0?'Ce mois':mLabel(m))}</span><div class="t"><i style="width:${(T[i]/mx*100).toFixed(1)}%"></i></div><em>${esc(nf.format(T[i]))}</em></button>`).join('');
+  const top=R.sups.filter(s=>s.plan[0]>0).sort((a,b)=>b.plan[0]-a.plan[0]).slice(0,10),tm=Math.max(1,...top.map(s=>s.plan[0]));
+  $('toplist').innerHTML=`<div class="tl tl-h"><span>Fournisseur</span><span></span><em class="v">Articles</em><em>Unités</em></div>`+(top.map(s=>`<div class="tl" data-s="${esc(s.sup)}" tabindex="0" role="button"><span><b>${esc(s.name)}</b><br>${s.late?`<small class="rt">dont ${nf.format(s.late)} unités en retard</small>`:'<small>pas de retard</small>'}</span><div class="t"><i style="width:${(s.plan[0]/tm*100).toFixed(1)}%"></i></div><em class="v">${nf.format(R.refs.filter(x=>x.sup===s.sup&&x.plan[0]>0).length)}</em><em><b>${nf.format(s.plan[0])}</b></em></div>`).join('')||'<div class="empty">Rien à commander ce mois-ci.</div>');
+}
+$('toplist').addEventListener('click',e=>{const r=e.target.closest('[data-s]');if(!r)return;selSup=r.dataset.s;page=0;drawList();drawDet();go('fournisseurs')});
+$('toplist').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.click()});
+function goSup(o){if(o.dfilt){dfilt=o.dfilt;[...$('dfilt').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===dfilt))}if(o.ssort){ssort=o.ssort;[...$('ssort').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===ssort))}if(o.col){if(/^m[1-9]/.test(o.col))$('d-cols').checked=true;sortK=o.col;sortDir=o.dir||-1}page=0;drawList();drawDet();go('fournisseurs')}
+$('kpi').addEventListener('click',e=>{const b=e.target.closest('.kpi');if(!b)return;const a=b.dataset.act;goSup(a==='rupt'?{dfilt:'all',col:'wk',dir:1}:a==='arts'?{dfilt:'any',ssort:'az'}:{dfilt:'any',ssort:'tot',col:'m0'})});
+$('mbars').addEventListener('click',e=>{const b=e.target.closest('.mb');if(!b)return;goSup({dfilt:'any',col:'m'+b.dataset.m})});
+
+function drawList(){
+  const q=Engine.norm($('sq').value);
+  const L=R.sups.filter(s=>(s.total>0||s.sup===selSup)&&(!q||Engine.norm(s.name).includes(q)));
+  L.sort(ssort==='az'?(a,b)=>a.name.localeCompare(b.name):ssort==='tot'?(a,b)=>b.total-a.total:(a,b)=>b.plan[0]-a.plan[0]||b.total-a.total);
+  $('slist').innerHTML=L.map(s=>`<button type="button" class="si" data-s="${esc(s.sup)}" aria-current="${s.sup===selSup}"><span>${s.late>0?'<i class="dot" title="Commandes en retard"></i>':''}${esc(s.name)}</span><small>${nf.format(ssort==='tot'?s.total:s.plan[0])}</small></button>`).join('')||'<p class="opt" style="padding:10px">Aucun fournisseur.</p>';
+}
+$('slist').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;selSup=b.dataset.s;page=0;drawList();drawDet();if(innerWidth<900)$('det').scrollIntoView()});
+$('sq').addEventListener('input',drawList);
+$('ssort').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ssort=b.dataset.k;[...$('ssort').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawList()});
+
+function cols(){
+  const more=$('d-cols').checked;
+  const C=[['ref','Article','l'],['status','Statut','l'],['m0','Ce mois'],['v','Ventes /sem'],['stock','Stock WTT'],['wk','Couverture'],['back','Carnet clients']];
+  if(more){C.splice(4,0,['vso','Caisse /sem'],['vsi','Factures /sem']);C.splice(7,0,['rs','Stock magasins']);R.months.slice(1).forEach((m,i)=>C.push(['m'+(i+1),mLabel(m)]))}
+  C.push(['total','Total '+R.months.length+' mois']);
+  return C;
+}
+function cell(k,x){
+  if(k==='ref')return `<td class="d"><b>${esc(x.ref)}</b><small>${esc(x.des)}</small></td>`;
+  if(k==='status')return `<td class="l">${tag(x)}</td>`;
+  if(k==='wk')return `<td>${x.wk==null?'–':x.wk<=0?'<span class="tag r">0 sem.</span>':nf1.format(Math.min(x.wk,99))+' sem.'}</td>`;
+  if(k==='value')return `<td>${eur.format(x.value)}</td>`;
+  if(k==='m0')return `<td class="big ${x.m0?'':'z'}">${nf.format(x.m0)}</td>`;
+  if(/^m\d+$/.test(k)){const v=x.plan[+k.slice(1)];return `<td class="${v?'':'z'}">${nf.format(v)}</td>`}
+  if(k==='total')return `<td>${nf.format(x.total)}</td>`;
+  const v=x[k];return `<td>${k[0]==='v'?nf1.format(v):nf.format(v)}</td>`;
+}
+function refRows(){
+  const q=Engine.norm($('q').value);
+  let r=R.refs.filter(x=>x.sup===selSup&&(dfilt==='all'||(dfilt==='m0'?x.plan[0]>0:x.total>0)));
+  if(q)r=r.filter(x=>Engine.norm(x.ref+' '+x.des).includes(q));
+  const k=sortK,dir=sortDir,val=x=>k==='status'?(x.v>0&&x.stock<=0?4:x.late>0?3:x.plan[0]>0?2:x.total>0?1:0):/^m\d+$/.test(k)?x.plan[+k.slice(1)]:x[k];
+  r.sort((a,b)=>{const A=val(a),B=val(b);return typeof A==='string'?dir*A.localeCompare(B):dir*((A??-1)-(B??-1))});
+  return r;
+}
+function drawDet(){
+  const S=R&&R.sups.find(s=>s.sup===selSup);
+  if(!S){$('det').hidden=true;return}
+  $('det').hidden=false;
+  $('dname').textContent=S.name;
+  const n0=R.refs.filter(x=>x.sup===S.sup&&x.plan[0]>0).length;
+  $('dsub').textContent=`${nf.format(S.refs)} articles suivis · ${nf.format(n0)} à commander ce mois${S.late?' · '+nf.format(S.late)+' unités en retard':''}`;
+  $('d-lead').value=S.lead;
+  $('dmonths').innerHTML=R.months.map((m,i)=>`<div class="mo${i===0?' cur':''}"><span>${esc(i===0?'Ce mois':mLabel(m))}</span><b>${esc(nf.format(S.plan[i]))}</b><small>unités</small></div>`).join('');
+  const C=cols(),r=refRows(),PS=100,pages=Math.ceil(r.length/PS);page=Math.min(page,Math.max(0,pages-1));
+  $('tref').innerHTML=`<thead><tr>${C.map(([k,l,c])=>{const on=sortK===k;return `<th class="s ${c||''}" data-k="${k}"${on?` aria-sort="${sortDir<0?'descending':'ascending'}"`:''}>${esc(l)}<span class="sarr" aria-hidden="true">${on?(sortDir<0?'▼':'▲'):''}</span></th>`}).join('')}</tr></thead><tbody>`+(r.slice(page*PS,page*PS+PS).map(x=>'<tr>'+C.map(([k,l])=>cell(k,x).replace('<td','<td data-l="'+esc(l)+'"')).join('')+'</tr>').join('')||`<tr><td colspan="${C.length}" class="l" style="color:var(--mut);padding:24px">${dfilt==='m0'?'Rien à commander ce mois-ci chez ce fournisseur.':'Aucun article.'}</td></tr>`)+'</tbody>';
+  $('pager').innerHTML=pages>1?`<button type="button" class="btn" data-p="-1" ${page?'':'disabled'}>Précédent</button><span>Page ${page+1} sur ${pages} · ${nf.format(r.length)} articles</span><button type="button" class="btn" data-p="1" ${page<pages-1?'':'disabled'}>Suivant</button>`:`<span>${nf.format(r.length)} articles. Couverture = stock WTT ÷ ventes par semaine. Cliquez sur un titre de colonne pour trier.</span>`;
+}
+$('tref').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;if(sortK===k)sortDir=-sortDir;else{sortK=k;sortDir=(k==='ref'||k==='wk')?1:-1}drawDet()});
+$('pager').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b){page+=+b.dataset.p;drawDet()}});
+$('q').addEventListener('input',()=>{page=0;drawDet()});
+$('d-cols').addEventListener('change',drawDet);
+let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(R)drawDet()},150)});
+$('dfilt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dfilt=b.dataset.f;[...$('dfilt').children].forEach(x=>x.setAttribute('aria-pressed',x===b));page=0;drawDet()});
+function setLead(v){P.leadSup=Object.assign({},P.leadSup);v=Math.max(0,Math.min(12,v));if(isFinite(v)&&v!==P.lead)P.leadSup[selSup]=v;else delete P.leadSup[selSup];persist();run()}
+$('d-lead').addEventListener('change',()=>setLead(parseFloat($('d-lead').value)));
+$('det').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)setLead((+$('d-lead').value||0)+ +b.dataset.d)});
+
+/* exports */
+function tables(){
+  const M=R.months.map(m=>mLabel(m));
+  const A=[['Fournisseur','Délai (mois)','Nb articles','Retard (unités)',...M.map(x=>'Unités '+x),'Total unités']];
+  R.sups.filter(s=>s.total>0).sort((a,b)=>b.total-a.total).forEach(s=>A.push([s.name,s.lead,s.refs,Math.round(s.late),...s.plan.map(Math.round),Math.round(s.total)]));
+  const B=[['Fournisseur','Référence','Désignation','Ventes caisse /sem','Factures /sem','Stock magasins','Couverture magasins (sem)','Carnet clients','Stock WTT','Couverture WTT (sem)','Colisage','Retard',...M,'Total']];
+  const sn={};R.sups.forEach(s=>sn[s.sup]=s.name);
+  R.refs.filter(x=>x.total>0).sort((a,b)=>sn[a.sup].localeCompare(sn[b.sup])||b.total-a.total).forEach(x=>B.push([sn[x.sup],x.ref,x.des,+x.vso.toFixed(1),+x.vsi.toFixed(1),x.rs,x.cov==null?'':+x.cov.toFixed(1),x.back,x.stock,x.wk==null?'':+x.wk.toFixed(1),x.col,x.late,...x.plan,x.total]));
+  const C=[['Réglage','Valeur'],['Date du calcul',new Date().toLocaleDateString('fr-FR')],['Période observée (semaines)',P.n],['Ventes de référence',$('p-base').selectedOptions[0].text],['Délai fournisseur par défaut (mois)',P.lead],['Stock de sécurité (semaines)',P.ss],['Horizon (mois)',P.horizon],['Couverture normale magasins (semaines)',P.retCover],['Saisonnalité',P.season?'oui':'non'],['Déduction surstock magasins',P.adjRet?'oui':'non'],['Base produits importée',R.hasStock?'oui':'non (stock supposé à 0)'],['Type de stock',P.stockMode==='aterm'?'à terme':'disponible'],['Dépôts retenus',D.stk?(D.stk.depots||[]).filter(d=>!P.depOff[d]).join(', '):'']];
+  Object.keys(P.leadSup||{}).forEach(k=>C.push(['Délai '+(sn[k]||k)+' (mois)',P.leadSup[k]]));
+  return {A,B,C};
+}
+const stamp=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function offer(name,data){
+  try{if(window.claude&&window.claude.use){const dl=await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(dl){await dl.save({filename:name,data});toast(name+' enregistré');return}}}catch(e){if(e&&e.code==='declined')return}
+  const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast(name+' téléchargé');
+}
+const csvCell=v=>typeof v==='number'?String(v).replace('.',','):/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+$('x-csv').addEventListener('click',()=>{if(!R)return;const {B}=tables();offer(`achats_a_prevoir_${stamp()}.csv`,new Blob(['\uFEFF'+B.map(r=>r.map(csvCell).join(';')).join('\r\n')],{type:'text/csv'}))});
+function xlsx(sheets){
+  const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
+  const col=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+  const sheet=rows=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>'+rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((v,ci)=>{const ref=col(ci)+(ri+1);if(v===''||v==null)return '';return typeof v==='number'&&isFinite(v)?`<c r="${ref}"${ri===0?' s="1"':''}><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"${ri===0?' s="1"':''}><is><t>${x(v)}</t></is></c>`}).join('')+'</row>').join('')+`</sheetData><autoFilter ref="A1:${col(rows[0].length-1)}${rows.length}"/></worksheet>`;
+  const enc=s=>fflate.strToU8(s),files={};
+  files['[Content_Types].xml']=enc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>');
+  files['_rels/.rels']=enc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  files['xl/workbook.xml']=enc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>`<sheet name="${x(s[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
+  files['xl/_rels/workbook.xml.rels']=enc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  files['xl/styles.xml']=enc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>');
+  sheets.forEach((s,i)=>files[`xl/worksheets/sheet${i+1}.xml`]=enc(sheet(s[1])));
+  return fflate.zipSync(files,{level:6});
+}
+$('x-xlsx').addEventListener('click',()=>{if(!R)return;const {A,B,C}=tables();offer(`achats_a_prevoir_${stamp()}.xlsx`,new Blob([xlsx([['Par fournisseur',A],['Détail articles',B],['Réglages',C]])]))});
+const TAG='<scr'+'ipt id="emb" type="text/plain">',END='</scr'+'ipt>';
+function cleanSrc(){let S=window.__SRC||'';const i=S.indexOf(TAG);if(i>=0){const j=S.indexOf(END,i);S=S.slice(0,i)+S.slice(j+END.length)}return S}
+function b64(u){let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function unb64(t){const b=atob(t.trim()),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+$('b-tool').addEventListener('click',()=>{const S=cleanSrc();if(!S){toast("Copie de l'outil indisponible dans cette vue");return}offer('prevision_achats.html',new Blob([S],{type:'text/html'}))});
+async function exportFull(){
+  const S=cleanSrc();if(!S||!R){toast("Export indisponible dans cette vue");return}
+  toast('Préparation du fichier…');await new Promise(r=>setTimeout(r,30));
+  const data=b64(fflate.gzipSync(fflate.strToU8(JSON.stringify({D,P,at:Date.now()})),{level:6}));
+  const k=S.indexOf('<bo'+'dy>')+6;
+  const out=S.slice(0,k)+TAG+data+END+S.slice(k);
+  offer(`prevision_achats_donnees_${stamp()}.html`,new Blob([out],{type:'text/html'}));
+}
+$('x-html').addEventListener('click',exportFull);$('b-html').addEventListener('click',exportFull);
+$('b-clear').addEventListener('click',async()=>{for(const k of['so','si','cmd','stk'])await save(k,null);location.reload()});
+
+/* démarrage : reprise du dernier import */
+(async()=>{
+  const em=document.getElementById('emb');
+  if(em&&em.textContent.trim()){try{const x=JSON.parse(fflate.strFromU8(fflate.gunzipSync(unb64(em.textContent))));D=x.D||{};Object.assign(P,x.P||{});showParams();folded=true;status();run();$('asof').textContent='Données figées du '+new Date(x.at).toLocaleDateString('fr-FR');return}catch(e){toast('Données intégrées illisibles')}}
+  const [so,si,cmd,stk]=await Promise.all(['so','si','cmd','stk'].map(load));if(so)D.so=so;if(si){D.si=si;D.cmd=cmd||{refs:{},rows:0}}if(stk&&stk.depots)D.stk=stk;folded=!!(D.so&&D.si);status();run()})();
+}
+</script>
+<script>window.__SRC=window.__SRC||('<!DOCTYPE html>\n'+document.documentElement.outerHTML);</script>
+</body>
+</html>
