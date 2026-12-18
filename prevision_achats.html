@@ -181,6 +181,7 @@ td.z{color:#c9c3b9}
 .mcell b{font-size:15px;font-variant-numeric:tabular-nums}
 .mcell.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .mcell.on span{color:#ffe3dc}
+.m-link{border:0;background:none;color:var(--acc);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:0;text-decoration:underline;margin-right:6px}
 #tref td[data-q]{cursor:pointer}
 #tref td[data-q]:hover{outline:2px solid var(--acc);outline-offset:-2px}
 button.mo{font:inherit;color:inherit;width:100%;text-align:left;cursor:pointer}
@@ -565,10 +566,11 @@ var Engine = (function () {
           if (hm.des != null && v[hm.des]) r.des = String(v[hm.des]).trim();
         } else {
           cmd.rows++;
-          var c = cmd.refs[ref] || (cmd.refs[ref] = { des: '', q: 0, d: {} });
+          var c = cmd.refs[ref] || (cmd.refs[ref] = { des: '', q: 0, d: {}, e: {} });
           c.q += q;
           var lv = hm.dliv != null ? v[hm.dliv] : null, ld = typeof lv === 'number' && lv >= 1 ? Math.floor(lv) - 25569 : (lv && typeof lv === 'string' ? isoToDays(lv) : NaN);
           var key = isFinite(ld) ? monthOf(ld) : 0; c.d[key] = (c.d[key] || 0) + q;
+          if (hm.ens != null) { var en = String(v[hm.ens] == null ? '' : v[hm.ens]).trim() || 'Client non nommé'; var ce = c.e[en] || (c.e[en] = { q: 0, d: {} }); ce.q += q; ce.d[key] = (ce.d[key] || 0) + q; }
           if (hm.des != null && v[hm.des]) c.des = String(v[hm.des]).trim();
         }
       };
@@ -725,7 +727,7 @@ var Engine = (function () {
       var q12 = 0, ca12 = 0; if (b) for (var mo2 = lastFullM - 11; mo2 <= lastFullM; mo2++) { q12 += b.m[mo2] || 0; ca12 += b.a[mo2] || 0; }
       var price = s && s.pa ? s.pa : s && s.pv ? s.pv : (q12 > 0 && ca12 > 0 ? ca12 / q12 : 0);
       var tot = plan.reduce(function (x, y) { return x + y; }, 0);
-      var row = { ref: k, des: desc, sup: sup, vso: vso, vsi: vsi, v: v, rs: rs, cov: vso > 0 ? rs / vso : null, back: back, stock: stockW, po: po, col: col, price: price, priceSrc: s && s.pa ? 'pa' : s && s.pv ? 'tarif' : 'moy', plan: plan, late: late, total: tot, value: tot * price, demand: dem.slice(0, H).reduce(function (x, y) { return x + y; }, 0) };
+      var row = { ref: k, des: desc, sup: sup, vso: vso, vsi: vsi, v: v, rs: rs, cov: vso > 0 ? rs / vso : null, back: back, stock: stockW, po: po, col: col, price: price, priceSrc: s && s.pa ? 'pa' : s && s.pv ? 'tarif' : 'moy', plan: plan, late: late, total: tot, value: tot * price, demand: dem.slice(0, H).reduce(function (x, y) { return x + y; }, 0), carnet: c && c.e && Object.keys(c.e).length ? c.e : null };
       refsOut.push(row);
       var R = res[sup] || (res[sup] = { sup: sup, name: sup === '_na' ? 'Fournisseur non identifié' : supName(sup), plan: new Array(H).fill(0), val: new Array(H).fill(0), late: 0, total: 0, value: 0, refs: 0, lead: lead });
       for (var x = 0; x < H; x++) { R.plan[x] += plan[x]; R.val[x] += plan[x] * price; }
@@ -932,7 +934,7 @@ function openRef(x,col){
     ['Ventes retenues','<b>'+nf1.format(x.v)+'</b> / semaine'],
     x.cov==null?null:['Couverture magasins',x.cov<=0?'<span class="tag r">0 sem.</span>':nf1.format(Math.min(x.cov,99))+' sem.'],
     ['Stock magasins','<b>'+nf.format(x.rs)+'</b>'],
-    ['Carnet clients','<b>'+nf.format(x.back)+'</b>'],
+    ['Carnet clients','<b>'+nf.format(x.back)+'</b>'+(x.carnet?' <button type="button" class="m-link" data-cl="'+esc(x.ref)+'">Détail clients</button>':'')],
     ['Stock WTT','<b>'+nf.format(x.stock)+'</b>'],
     x.po?['Déjà en commande fournisseur','<b>'+nf.format(x.po)+'</b>']:null,
     x.col?['Colisage','<b>'+nf.format(x.col)+'</b>']:null,
@@ -942,7 +944,14 @@ function openRef(x,col){
   const grid='<div class="mrow"><span>Prévision, mois par mois</span></div><div class="mgrid">'+R.months.map((m,i)=>`<div class="mcell${hl===i?' on':''}"><span>${esc(i===0?'Ce mois':mLabel(m))}</span><b>${nf.format(x.plan[i])}</b></div>`).join('')+`<div class="mcell${hl===-2?' on':''}"><span>Total</span><b>${nf.format(x.total)}</b></div></div>`;
   openModal(x.ref,(x.des?x.des+' · ':'')+(S?S.name:''),rows.map(([l,v])=>`<div class="mrow"><span>${l}</span><span>${v}</span></div>`).join('')+grid);
 }
-$('tref').addEventListener('click',e=>{const td=e.target.closest('td[data-q]');if(!td)return;const tr=td.closest('tr');if(!tr||tr.dataset.i==null)return;const x=refRows()[+tr.dataset.i];if(x)openRef(x,td.dataset.k)});
+$('tref').addEventListener('click',e=>{const td=e.target.closest('td[data-q]');if(!td)return;const tr=td.closest('tr');if(!tr||tr.dataset.i==null)return;const x=refRows()[+tr.dataset.i];if(!x)return;if(td.dataset.k==='back'){openCarnet(x);return}openRef(x,td.dataset.k)});
+function openCarnet(x){
+  if(!x.carnet){openModal('Clients — '+x.ref,x.des||'','<p class="opt">Détail par client non disponible : réimportez le fichier « Factures et carnet » (il a été importé avec une version antérieure de l\'outil).</p>');return}
+  const cl=Object.keys(x.carnet).map(k=>[k,x.carnet[k]]).sort((a,b)=>b[1].q-a[1].q);
+  const rows=cl.map(([k,v])=>`<div class="mrow"><span><b>${esc(k)}</b><small>${Object.keys(v.d).map(m=>(+m?esc(mLabel(+m)):'sans date de livraison')+' : '+nf.format(v.d[m])).join(' · ')}</small></span><b>${nf.format(v.q)}</b></div>`).join('');
+  openModal('Clients — '+x.ref,(x.des?x.des+' · ':'')+nf.format(x.back)+' unités en carnet, '+cl.length+' client(s)','<button type="button" class="m-link" data-back="'+esc(x.ref)+'">‹ Retour au détail article</button>'+rows);
+}
+$('m-body').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(b){const x=R.refs.find(r=>r.ref===b.dataset.back);if(x)openRef(x,'back');return}const c=e.target.closest('[data-cl]');if(c){const x=R.refs.find(r=>r.ref===c.dataset.cl);if(x)openCarnet(x)}});
 function openSupMonth(i){
   const S=R.sups.find(s=>s.sup===selSup);if(!S)return;
   const items=R.refs.filter(x=>x.sup===selSup&&x.plan[i]>0).sort((a,b)=>b.plan[i]-a.plan[i]).slice(0,10);
