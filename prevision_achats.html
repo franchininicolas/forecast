@@ -630,7 +630,7 @@ var Engine = (function () {
   }
 
   /* ---------- Calcul ---------- */
-  var DEFAULTS = { stockMode: 'dispo', depOff: {}, n: 12, base: 'max', season: true, lead: 2, ss: 4, horizon: 6, adjRet: true, retCover: 6, minActive: true, leadSup: {} };
+  var DEFAULTS = { stockMode: 'aterm', depOff: {}, n: 12, base: 'max', season: true, lead: 2, ss: 4, horizon: 6, adjRet: true, retCover: 6, minActive: true, leadSup: {} };
 
   function compute(D, P, today) {
     P = Object.assign({}, DEFAULTS, P || {});
